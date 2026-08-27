@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data (large files - track with git-lfs or exclude)
+data/audio/*.wav
+data/audio/*.mp3
+data/noise_variants/*.wav
+corpus/**/*.json
+!corpus/**/schema.md
+
+# Model weights
+models/
+*.bin
+*.pt
+*.safetensors
+
+# Results (regenerable)
+results/transcripts/*.jsonl
+results/figs/*.png
+results/figs/*.pdf
+
+# Environment
+.env
+*.log
+
+# Secrets
+api_keys.yaml

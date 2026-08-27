@@ -1,0 +1,55 @@
+# Cross-Paradigm Health Voice Agent Research
+# Python 3.10+ required
+
+# Core ML/DL
+torch>=2.1.0
+transformers>=4.36.0
+datasets>=2.16.0
+accelerate>=0.25.0
+
+# Embeddings & Vector Store
+sentence-transformers>=2.2.0
+faiss-cpu>=1.7.4
+# chromadb>=0.4.0  # alternative to faiss
+
+# ASR (Speech-to-Text)
+openai-whisper>=20231117
+# faster-whisper>=0.10.0  # alternative, faster inference
+soundfile>=0.12.0
+librosa>=0.10.0
+
+# TTS (Text-to-Speech)
+TTS>=0.22.0  # Coqui TTS
+
+# NLI for citation verification
+# (uses transformers models, no extra dep)
+
+# Data & Analysis
+pandas>=2.1.0
+numpy>=1.24.0
+scikit-learn>=1.3.0
+scipy>=1.11.0
+
+# Visualization
+matplotlib>=3.8.0
+seaborn>=0.13.0
+plotly>=5.18.0
+
+# Experiment Tracking
+jsonlines>=4.0.0
+tqdm>=4.66.0
+
+# Evaluation
+rouge-score>=0.1.2
+bert-score>=0.3.13
+nltk>=3.8.0
+
+# Notebook
+jupyter>=1.0.0
+ipywidgets>=8.1.0
+
+# Utilities
+python-dotenv>=1.0.0
+pyyaml>=6.0.0
+rich>=13.7.0
+typer>=0.9.0
