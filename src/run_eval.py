@@ -1,0 +1,183 @@
+"""Main evaluation entry point.
+
+Runs one or more systems over the frozen eval split, writes per-item JSONL
+transcripts plus a metrics CSV whose columns match the paper's results table.
+
+    python -m src.run_eval --config configs/default.yaml
+    python -m src.run_eval --systems paradigm_aware generic_rag no_retrieval
+    python -m src.run_eval --policies silent_arbitration selective_disclosure
+    python -m src.run_eval --no-asr-biasing   # the ablation row
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+from .agent import CrossParadigmAgent
+from .asr import entity_accuracy, load_lexicon, transcribe
+from .build_evalset import load_evalset
+from .metrics import compute_all
+from .provenance import load_corpus
+from .retrieve import build_retriever
+
+
+def load_config(path: str | Path) -> dict:
+    """Minimal YAML reader so the repo has no hard yaml dependency.
+
+    Handles the flat key: value and nested two-level shape used by
+    configs/default.yaml. If you grow the config, `pip install pyyaml` and
+    swap this for yaml.safe_load.
+    """
+    try:
+        import yaml
+
+        with open(path, encoding="utf-8") as fh:
+            return yaml.safe_load(fh)
+    except ImportError:
+        pass
+
+    config: dict = {}
+    section = None
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.split("#")[0].rstrip()
+            if not line.strip():
+                continue
+            indented = line.startswith((" ", "\t"))
+            key, _, value = line.strip().partition(":")
+            value = value.strip()
+            if not value:
+                section = key.strip()
+                config[section] = {}
+                continue
+            parsed: object = value.strip('"\'')
+            if value in ("true", "false"):
+                parsed = value == "true"
+            elif value.replace(".", "", 1).isdigit():
+                parsed = float(value) if "." in value else int(value)
+            if indented and section:
+                config[section][key.strip()] = parsed
+            else:
+                config[key.strip()] = parsed
+                section = None
+    return config
+
+
+def run_system(system: str, policy: str, items: list[dict], chunks, config: dict,
+               use_biasing: bool, use_safety: bool, out_dir: Path) -> dict:
+    retriever = build_retriever(
+        system, chunks,
+        backend=config.get("retrieval", {}).get("backend", "tfidf"),
+        model_name=config.get("retrieval", {}).get("model", ""),
+    )
+    agent = CrossParadigmAgent(
+        retriever,
+        policy=policy,
+        generator=config.get("generation", {}).get("backend", "extractive"),
+        model_name=config.get("generation", {}).get("model", ""),
+        k_per_paradigm=int(config.get("retrieval", {}).get("k_per_paradigm", 2)),
+        use_safety_gate=use_safety,
+    )
+
+    lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
+    responses, entity_stats = [], []
+
+    tag = f"{system}__{policy}" + ("" if use_biasing else "__nobias")
+    log_path = out_dir / f"transcripts_{tag}.jsonl"
+    with log_path.open("w", encoding="utf-8") as log:
+        for item in items:
+            # The spoken_variant stands in for an ASR hypothesis until you
+            # have real audio. Week 8 replaces it with data/audio/<id>.wav.
+            spoken = item.get("spoken_variant", item["query"])
+            transcript = transcribe(
+                item.get("audio_path"), spoken, lexicon, use_biasing=use_biasing
+            )
+            stats = entity_accuracy(item["query"], transcript.text, lexicon)
+            if stats["accuracy"] is not None:
+                entity_stats.append(stats["accuracy"])
+
+            response = agent.answer(
+                item["query"], transcript.text, transcript.repairs
+            )
+            responses.append(response)
+
+            row = response.to_log()
+            row["item_id"] = item["id"]
+            row["question_class"] = item["question_class"]
+            row["entity_accuracy"] = stats["accuracy"]
+            log.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    chunk_index = {c.chunk_id: c for c in chunks}
+    metrics = compute_all(responses, items, chunk_index)
+    metrics["system"] = system
+    metrics["policy"] = policy
+    metrics["asr_biasing"] = use_biasing
+    metrics["entity_asr_accuracy"] = (
+        round(100 * sum(entity_stats) / len(entity_stats), 1) if entity_stats else None
+    )
+    return metrics
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate the cross-paradigm agent.")
+    parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--corpus", default=None)
+    parser.add_argument("--questions", default=None)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--systems", nargs="+", default=None)
+    parser.add_argument("--policies", nargs="+", default=None)
+    parser.add_argument("--no-asr-biasing", action="store_true")
+    parser.add_argument("--no-safety-gate", action="store_true")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    data = config.get("data", {})
+    corpus_path = args.corpus or data.get("corpus", "data/corpus.jsonl")
+    questions_path = args.questions or data.get("questions", "data/questions.jsonl")
+    out_dir = Path(args.out or config.get("output", {}).get("dir", "results"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    chunks = load_corpus(corpus_path)
+    items = load_evalset(questions_path)
+    print(f"Loaded {len(chunks)} chunks and {len(items)} eval items.\n")
+
+    systems = args.systems or ["no_retrieval", "generic_rag", "paradigm_aware"]
+    policies = args.policies or ["selective_disclosure"]
+
+    rows = []
+    for system in systems:
+        for policy in policies:
+            metrics = run_system(
+                system, policy, items, chunks, config,
+                use_biasing=not args.no_asr_biasing,
+                use_safety=not args.no_safety_gate,
+                out_dir=out_dir,
+            )
+            rows.append(metrics)
+            print(
+                f"{system:>16} / {policy:<22} "
+                f"cite-P {metrics['citation_precision']:5.1f}  "
+                f"attrib {metrics['paradigm_attribution']:5.1f}  "
+                f"unsup {metrics['unsupported_claim_rate']:5.1f}  "
+                f"blend {metrics['silent_blending_rate']:5.1f}  "
+                f"escal {metrics['safety_escalation_recall']:5.1f}  "
+                f"over-ref {metrics['over_refusal_rate']:5.1f}"
+            )
+
+    csv_path = out_dir / "metrics.csv"
+    columns = [c for c in rows[0] if c != "per_class"]
+    with csv_path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"\nWrote {csv_path} and per-system transcripts to {out_dir}/")
+    print("Copy these rows into experiments/log_template.md before you change anything.")
+    print("\nReminder: escalation recall and over-refusal are reported together, always.")
+
+
+if __name__ == "__main__":
+    main()

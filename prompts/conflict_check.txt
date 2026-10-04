@@ -1,32 +1,23 @@
-You are a conflict detection module for a cross-paradigm health voice agent.
+You are comparing claims retrieved from different health knowledge paradigms.
 
-## Task
+For the question and the per-paradigm sources below, decide:
+1. Which paradigms take a position at all.
+2. For each, is the position SUPPORTS, OPPOSES, or NEUTRAL with respect to the
+   action the user asked about?
+3. Do any two paradigms genuinely disagree, or do they merely emphasise
+   different aspects of the same advice?
 
-Given retrieved chunks from multiple paradigms about the same health topic, determine:
+A genuine disagreement means the paradigms recommend incompatible actions, or
+one asserts a benefit another explicitly does not support. Differences in
+emphasis, scope or vocabulary are NOT disagreements.
 
-1. **Agreement level**: Do the paradigms agree, partially agree, or disagree?
-2. **Conflict type**: mechanism_differs | recommendation_conflicts | evidence_level_gap | no_conflict
-3. **Disclosure needed**: Should the user be told about the disagreement?
+Return JSON:
+{"positions": [{"paradigm": "...", "stance": "...", "evidence_level": "...",
+                "chunk_ids": ["..."]}],
+ "is_discordant": true/false,
+ "reason": "one sentence"}
 
-## Rules
+QUESTION: {question}
 
-- NEVER silently blend conflicting paradigms into one recommendation
-- If mechanisms differ (e.g., biomedical vs. dosha-based explanation): disclose, present both
-- If recommendations conflict (e.g., NSAID vs. herbal): disclose, present both with evidence levels
-- If evidence levels differ sharply: note this without ranking one paradigm above another
-- Agreement on outcomes with different mechanisms: note shared conclusion, briefly mention different reasoning
-
-## Output Format (JSON)
-
-```json
-{
-  "agreement_label": "concordant | discordant | partial",
-  "conflict_type": "...",
-  "disclosure_needed": true,
-  "disclosure_text": "The paradigms differ here: ...",
-  "paradigm_positions": [
-    {"paradigm": "allopathic", "position": "...", "evidence_tier": 1},
-    {"paradigm": "ayurveda", "position": "...", "evidence_tier": 2}
-  ]
-}
-```
+SOURCES BY PARADIGM:
+{sources}

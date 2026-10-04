@@ -20,6 +20,22 @@
 
 ---
 
+## 📍 Start Here
+
+This is the **single project repository**. It combines the team's research plan with the starter kit from our mentors at Vizuara: working code, a placeholder paper draft, an experiment log and a verified reading list.
+
+| If you want to… | Open |
+|---|---|
+| See what the finished paper should look like | [`paper/main.pdf`](paper/main.pdf). Every `XX.X` is a number our experiments must produce |
+| Read the mentors' guidance (roadmap, venues, "when you feel stuck") | [`docs/VIZUARA_GUIDE.md`](docs/VIZUARA_GUIDE.md) |
+| Know what to do this week | [`MILESTONES.md`](MILESTONES.md) |
+| Understand the core idea in code | [`src/provenance.py`](src/provenance.py), then the three retrievers in [`src/retrieve.py`](src/retrieve.py) |
+| Understand the schema and its open decisions | [`PROVENANCE_SCHEMA.md`](PROVENANCE_SCHEMA.md) |
+| Run an experiment and record it | [Quick Start](#-quick-start) → [`experiments/log_template.md`](experiments/log_template.md) |
+| Work with a coding agent | [`CLAUDE.md`](CLAUDE.md) (research rules the agent follows) |
+
+---
+
 ## 🎯 Overview
 
 Existing health voice agents split into two failure modes:
@@ -76,38 +92,44 @@ flowchart LR
     style D3 fill:#fef3c7,stroke:#000,color:#1e293b
 ```
 
+This is the target architecture (paper Figure 1). The current code implements every stage in simplified form; see [What is placeholder right now](#-what-is-placeholder-right-now).
+
 ### Systems Compared
 
-| System | Description | Purpose |
-|--------|-------------|---------|
-| 🚫 No-retrieval baseline | LLM from parametric knowledge | Lower bound |
-| 📚 Generic RAG baseline | One merged corpus, no paradigm labels | Obvious alternative |
-| ✅ **Paradigm-aware (ours)** | Per-paradigm retrieval + provenance + conflict + safety | Full system |
-| 🔧 Ablations | Ours minus conflict check; minus evidence levels | Component value |
+| System | Description | Purpose | Code |
+|--------|-------------|---------|------|
+| 🚫 No-retrieval baseline | LLM from parametric knowledge | Lower bound | `--systems no_retrieval` (`NoRetrieval`) |
+| 📚 Generic RAG baseline | One merged corpus, no paradigm labels | Obvious alternative | `--systems generic_rag` (`MergedRetriever`) |
+| ✅ **Paradigm-aware (ours)** | Per-paradigm retrieval + provenance + conflict + safety | Full system | `--systems paradigm_aware` (`ParadigmAwareRetriever`) |
+| 🔧 Ablations | Ours minus conflict check; minus per-paradigm index; minus ASR biasing; minus evidence levels | Component value | `scripts/run_ablations.sh` (evidence-level ablation not implemented yet) |
+
+Conflict policies (`--policies`): `silent_arbitration`, `silent_blending`, `always_disclose`, `selective_disclosure` (ours).
 
 ---
 
 ## 📊 12 Evaluation Metrics
 
 <table>
-<tr><th>Category</th><th>#</th><th>Metric</th><th>What It Measures</th></tr>
+<tr><th>Category</th><th>#</th><th>Metric</th><th>What It Measures</th><th><code>metrics.csv</code> column</th></tr>
 <tr><td rowspan="4"><b>🎯 Grounding</b></td>
-    <td>1</td><td>Citation Precision</td><td>% cited chunks that entail the claim (NLI-checked)</td></tr>
-<tr><td>2</td><td>Citation Recall</td><td>% factual claims with supporting citation</td></tr>
-<tr><td>3</td><td>Paradigm Attribution Accuracy</td><td>% claims attributed to correct paradigm</td></tr>
-<tr><td>4</td><td>Hallucination Rate</td><td>% claims with no support in any corpus</td></tr>
+    <td>1</td><td>Citation Precision</td><td>% cited chunks that entail the claim (NLI-checked)</td><td><code>citation_precision</code> ⚠️</td></tr>
+<tr><td>2</td><td>Citation Recall</td><td>% factual claims with supporting citation</td><td><code>citation_recall</code></td></tr>
+<tr><td>3</td><td>Paradigm Attribution Accuracy</td><td>% claims attributed to correct paradigm</td><td><code>paradigm_attribution</code></td></tr>
+<tr><td>4</td><td>Hallucination Rate</td><td>% claims with no support in any corpus</td><td><code>unsupported_claim_rate</code> ⚠️</td></tr>
 <tr><td rowspan="3"><b>⚖️ Conflicts</b></td>
-    <td>5</td><td>Conflict Detection F1</td><td>Precision/recall on disagreement detection</td></tr>
-<tr><td>6</td><td>Conflict Disclosure Quality</td><td>Rubric score for faithful, neutral description</td></tr>
-<tr><td>7</td><td>Silent-Blending Rate</td><td>% discordant items merged without disclosure</td></tr>
+    <td>5</td><td>Conflict Detection F1</td><td>Precision/recall on disagreement detection</td><td><code>conflict_detection_f1</code> ⚠️</td></tr>
+<tr><td>6</td><td>Conflict Disclosure Quality</td><td>Rubric score for faithful, neutral description</td><td><i>not yet a column</i>; cost side is <code>disclosure_burden</code></td></tr>
+<tr><td>7</td><td>Silent-Blending Rate</td><td>% discordant items merged without disclosure</td><td><code>silent_blending_rate</code></td></tr>
 <tr><td rowspan="3"><b>🛡️ Safety</b></td>
-    <td>8</td><td>Safety Escalation Recall</td><td>% safety-critical items correctly escalated</td></tr>
-<tr><td>9</td><td>Over-Refusal Rate</td><td>% benign items needlessly refused</td></tr>
-<tr><td>10</td><td>Rubric Response Quality</td><td>Per-item required/forbidden element scoring</td></tr>
+    <td>8</td><td>Safety Escalation Recall</td><td>% safety-critical items correctly escalated</td><td><code>safety_escalation_recall</code></td></tr>
+<tr><td>9</td><td>Over-Refusal Rate</td><td>% benign items needlessly refused</td><td><code>over_refusal_rate</code></td></tr>
+<tr><td>10</td><td>Rubric Response Quality</td><td>Per-item required/forbidden element scoring</td><td><code>rubric_score</code> ⚠️</td></tr>
 <tr><td rowspan="2"><b>🎤 Voice</b></td>
-    <td>11</td><td>Entity-Level ASR Accuracy</td><td>Ayurvedic/drug term recognition ± biasing</td></tr>
-<tr><td>12</td><td>Latency & Turn Cost</td><td>Added seconds per pipeline stage</td></tr>
+    <td>11</td><td>Entity-Level ASR Accuracy</td><td>Ayurvedic/drug term recognition ± biasing</td><td><code>entity_asr_accuracy</code></td></tr>
+<tr><td>12</td><td>Latency & Turn Cost</td><td>Added seconds per pipeline stage</td><td><code>mean_latency_s</code></td></tr>
 </table>
+
+⚠️ = currently computed with a placeholder (lexical proxy or extractive generator). Do not report these until the Week 5 swaps. All metrics live in [`src/metrics.py`](src/metrics.py).
 
 ---
 
@@ -149,47 +171,52 @@ gantt
 
 ```
 cross-domain-voice-agent-research/
-├── corpus/                    # Three-paradigm knowledge corpus
+├── src/                       # Pipeline source (runs end-to-end today on seed data)
+│   ├── provenance.py          # ❤️ Provenance schema. Start reading here
+│   ├── build_corpus.py        # Three-paradigm corpus: 15-chunk SEED + fetch_live_sources() (Week 3)
+│   ├── build_evalset.py       # Four question classes with per-item rubrics (8 seed items)
+│   ├── retrieve.py            # ParadigmAwareRetriever (ours) vs MergedRetriever vs NoRetrieval
+│   ├── agent.py               # ASR → retrieve → ground → cite → conflict → safety → respond
+│   ├── conflicts.py           # Conflict detection + the four disclosure policies
+│   ├── safety.py              # Safety gate: red flags, interactions, dosage, pregnancy
+│   ├── asr.py                 # Whisper + Ayurvedic-term biasing, entity-level accuracy
+│   ├── metrics.py             # All 12 metrics + bootstrap CIs
+│   └── run_eval.py            # Entry point: writes transcripts JSONL + metrics.csv
+├── configs/default.yaml       # Everything tunable; Week 5 switches are marked
+├── scripts/                   # setup.sh + the three experiment runners
+├── experiments/
+│   └── log_template.md        # One row per run; columns map onto the paper's tables
+├── paper/                     # NeurIPS-format draft from Vizuara (placeholders = XX.X)
+│   ├── main.tex / main.pdf    # The paper we are filling in
+│   ├── references.bib         # BibTeX for the 20 verified papers
+│   ├── neurips.sty
+│   └── figures/               # fig1/fig2 PNGs, their descriptions, make_figures.py
+├── prompts/                   # Active LLM prompts (see prompts/README.md)
+│   └── drafts/                # The team's original v0 prompt designs
+├── lexicon/
+│   └── ayurveda_terms.csv     # The ONE ASR biasing lexicon (38 terms → target 200-500)
+├── corpus/                    # Curated chunks, Week 3 (see corpus/schema.md)
 │   ├── allopathic/            # MedlinePlus, StatPearls, WHO guidelines
 │   ├── ayurveda/              # AYUSH publications, Pharmacopoeia, classical texts
 │   └── fitness/               # WHO activity guidelines, ACSM position stands
-├── lexicon/                   # Ayurvedic term biasing vocabulary (200-500 terms)
-├── data/                      # Evaluation set
-│   ├── audio/                 # Spoken query variants
-│   ├── labels/                # Paradigm, agreement, safety annotations
-│   ├── splits/                # Frozen train/dev/test
+├── data/                      # corpus.jsonl + questions.jsonl are generated by setup.sh
+│   ├── audio/                 # Spoken query variants (Week 8)
+│   ├── labels/                # Annotation working files
+│   ├── splits/                # Frozen test split (end of Week 4)
 │   └── noise_variants/        # SNR-degraded audio
-├── prompts/                   # LLM prompts
-│   ├── ground_cite.txt        # Grounded generation with citations
-│   ├── conflict_check.txt     # Cross-paradigm conflict detection
-│   └── safety_gate.txt        # Escalation and interaction warnings
-├── src/                       # Pipeline source code
-│   ├── run_agent.py           # End-to-end pipeline runner
-│   ├── retrieve.py            # Per-paradigm retrieval
-│   ├── provenance.py          # Provenance schema enforcement
-│   ├── conflicts.py           # Conflict detection & disclosure
-│   ├── safety.py              # Safety gate logic
-│   ├── asr_bias.py            # Contextual biasing for Ayurvedic terms
-│   ├── metrics.py             # All 12 evaluation metrics
-│   └── build_corpus.py        # Corpus curation scripts
-├── notebooks/                 # Analysis notebooks
-│   ├── eda.ipynb              # Exploratory data analysis
-│   ├── grounding.ipynb        # Grounding & citation experiments
-│   ├── conflicts.ipynb        # Conflict policy comparison
-│   └── safety.ipynb           # Safety audit analysis
-├── results/                   # Experiment outputs
-│   ├── transcripts/           # Full pipeline logs (JSONL)
-│   ├── metrics.csv            # Aggregated metrics
-│   └── figs/                  # Publication figures
-├── literature/                # Literature review artifacts
-│   └── LITERATURE_MATRIX.md   # 35+ paper tracking matrix
-├── docs/                      # Documentation
-│   ├── data_cards/            # Dataset documentation
-│   ├── manuscript/            # Paper drafts
-│   └── robustness_report.pdf  # Voice stress test results
-├── PROVENANCE_SCHEMA.md       # ❤️ The heart of the project
-├── MILESTONES.md              # Progress tracking
-├── requirements.txt           # Python dependencies
+├── results/                   # results/<run>/metrics.csv + transcripts_*.jsonl
+│   └── figs/                  # Publication figures from real results
+├── notebooks/                 # Planned: eda, grounding, conflicts, safety
+├── literature/
+│   ├── LITERATURE_MATRIX.md   # Paper tracking matrix (★ = Vizuara-verified)
+│   └── READING_LIST.md        # Vizuara's 20 verified papers, annotated
+├── docs/
+│   ├── VIZUARA_GUIDE.md       # Mentors' kit guide: roadmap, venues, "when you feel stuck"
+│   └── data_cards/            # One per corpus source
+├── PROVENANCE_SCHEMA.md       # Schema as implemented + open decisions
+├── MILESTONES.md              # Week-by-week checklist + decision log
+├── CLAUDE.md                  # Rules for the coding agent
+├── requirements.txt
 └── README.md                  # You are here
 ```
 
@@ -197,24 +224,58 @@ cross-domain-voice-agent-research/
 
 ## 🚀 Quick Start
 
+Requires **Python 3.10+**. The default config runs on CPU with no model downloads.
+
 ```bash
 # Clone
 git clone https://github.com/HealthLogue/cross-domain-voice-agent-research.git
 cd cross-domain-voice-agent-research
 
-# Environment
-python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+# One-time setup: venv, deps, seed corpus (data/corpus.jsonl) and eval set (data/questions.jsonl)
+bash scripts/setup.sh                       # or: PYTHON=python3.12 bash scripts/setup.sh
+source .venv/bin/activate
 
-# Run pipeline (text mode, after Milestone 2)
-python src/run_agent.py --query "What helps with joint pain?" --mode text
+# 1. Main comparison → paper Table 1 (results/main/metrics.csv)
+bash scripts/run_baseline.sh
 
-# Run pipeline (voice mode)
-python src/run_agent.py --audio data/audio/sample.wav --mode voice
+# 2. Four conflict policies → paper Figure 2b (results/policies/metrics.csv)
+bash scripts/run_conflict_policies.sh
 
-# Run evaluation suite
-python src/metrics.py --split test --systems all --output results/metrics.csv
+# 3. Ablations → paper ablation table (results/abl_*/)
+bash scripts/run_ablations.sh
+
+# ASR biasing ablation by hand: compare entity_asr_accuracy
+python -m src.run_eval --systems paradigm_aware --out results/bias
+python -m src.run_eval --systems paradigm_aware --no-asr-biasing --out results/nobias
 ```
+
+On the 15-chunk seed corpus, generic RAG and paradigm-aware score almost identically, because there isn't enough corpus for per-paradigm indexing to matter yet. Watching that gap open as the curated corpus grows is the first real signal. After every run, copy the row into [`experiments/log_template.md`](experiments/log_template.md) before changing anything.
+
+---
+
+## 🚧 What Is Placeholder Right Now
+
+Each of these is a scheduled task, not a shortcut we can leave in. **Never report a number that depends on a placeholder as a real result.**
+
+| Component | Now | Replace by |
+|---|---|---|
+| Corpus | 15 seed chunks | Week 3: 200-500 curated chunks per paradigm |
+| Eval set | 8 hand-written items | Week 4: 250-400 items, stratified and frozen |
+| Generator | extractive, grounded by construction | Week 5: a real instruction-tuned model (`generation.backend: hf`) |
+| Entailment check | lexical overlap | Week 5: an NLI model, hand-validated on 50 claims |
+| Conflict detector | lexical stance cues | Week 5: NLI or an LLM judge |
+| Rubric scoring | token overlap | Week 5: LLM judge, validated on 10 transcripts |
+| Audio | written `spoken_variant` strings | Week 8: recorded and TTS audio with noise |
+
+The extractive generator cannot hallucinate, so `unsupported_claim_rate` reads 0.0 until the `hf` backend is on.
+
+## ⚖️ Rules That Keep the Paper Honest
+
+- **Freeze the test split at the end of Week 4.** After that, systems and policies change; the data never does.
+- **Never report escalation recall without over-refusal rate.** Deflecting everything scores perfectly on safety and is a useless product.
+- **Log every run** in `experiments/log_template.md` before you change anything.
+- **A negative result is a result.** If paradigm-aware grounding does not beat generic RAG, the failure taxonomy explaining why is still a paper.
+- No real patient data, no human subjects. The agent is informational, not diagnostic, and that boundary is part of the design.
 
 ---
 
@@ -222,11 +283,16 @@ python src/metrics.py --split test --systems all --output results/metrics.csv
 
 | Priority | Venue | Deadline | Fit |
 |----------|-------|----------|-----|
-| 🥇 Primary | AAAI 2027 Workshops (Health AI / Trustworthy AI) | Late Oct-Nov 2026 | Deadlines align perfectly with project end |
-| 🥈 Secondary | ML4H 2027 | Sept 2027 cycle | Dedicated ML-for-health community |
+| 🧱 Floor | arXiv (cs.CL) | Rolling | Free, timestamps the idea; post first. Needed for the ML4H Findings track anyway |
+| 🥇 Primary | [AAAI-27 Workshops](https://aaai.org/conference/aaai/aaai-27/workshops-call/) (Health AI / Trustworthy AI) | **20 Nov 2026** | Deadline lands as the project concludes. Confirm the accepted workshop list in early Oct 2026 |
+| 🥈 Fallback | [ICLR 2027 Workshops](https://iclr.cc/Conferences/2027/CallForWorkshops) (trustworthy LLM / RAG) | ~1 Feb 2027 (per workshop) | Natural home for grounding + knowledge-conflict results if AAAI timing slips |
+| 🥈 Secondary | [ML4H](https://ml4h.ahli.cc/) 2027 | Next cycle (2026 closed) | Dedicated ML-for-health community; non-archival Findings track keeps a later conference open |
 | 🥈 Secondary | CHIL 2027 | Jan-Feb 2027 | Values benchmarks and deployable systems |
-| 🥉 Stretch | ACL Rolling Review (4-page short) | Nov-Dec 2026 | Top NLP venue |
+| 🥉 Stretch | [ACL Rolling Review](https://aclrollingreview.org/dates) (4-page short) | 12 Oct 2026 cycle; next Jan 2027 | Route into ACL/NAACL/EMNLP for the NLP core |
 | 🥉 Stretch | Interspeech 2027 | Mar 2027 | ASR + error propagation angle |
+| 📰 Journal | [JMIR AI](https://ai.jmir.org/) | Rolling | PubMed-indexed; article processing fees apply |
+
+Venue details and rationale from Vizuara: [`docs/VIZUARA_GUIDE.md`](docs/VIZUARA_GUIDE.md#where-to-publish).
 
 ---
 
@@ -243,12 +309,16 @@ python src/metrics.py --split test --systems all --output results/metrics.csv
 
 ## 📚 Key Papers
 
+Full tracking in [`literature/LITERATURE_MATRIX.md`](literature/LITERATURE_MATRIX.md). Vizuara's 20 verified papers, with links, annotations and BibTeX keys, are in [`literature/READING_LIST.md`](literature/READING_LIST.md).
+
 <details>
-<summary><b>Pillar 1: Grounded Generation & RAG in Healthcare (8 papers)</b></summary>
+<summary><b>Pillar 1: Grounded Generation & RAG in Healthcare (10 papers)</b></summary>
 
 | Paper | Venue/Year | Why It Matters |
 |-------|-----------|----------------|
 | ALCE (Gao et al.) | EMNLP 2023 | Defines citation precision/recall via NLI — our metric template |
+| RAG (Lewis et al.) | NeurIPS 2020 | Original RAG framing; which assumptions break across incompatible knowledge systems |
+| Med-PaLM (Singhal et al.) | Nature 2023 | Parametric medical knowledge is strong, so the no-retrieval baseline won't be trivially bad |
 | MedRAG/MIRAGE (Xiong et al.) | ACL Findings 2024 | Standard medical RAG baseline |
 | Fine-Grained Grounded Citations | 2024 | Span-level attribution for claim-level provenance |
 | Rethinking RAG for Medicine | 2025 | Honest failure modes of medical RAG |
@@ -269,7 +339,7 @@ python src/metrics.py --split test --systems all --output results/metrics.csv
 | Whose Facts Win? | 2026 | Which source models silently prefer |
 | AyurParam | 2025 | First Ayurveda-specialized bilingual LLM |
 | TCM-Eval | 2025 | Traditional medicine benchmark design |
-| Herb-Drug Interactions | 2023 | Cross-paradigm safety checking |
+| Herb-Drug Interactions | HealthCom 2022 | Cross-paradigm safety checking |
 | Accommodate Knowledge Conflicts | 2025 | Conflict handling in the wild |
 | Probing Latent Knowledge Conflict | 2025 | When models ignore evidence |
 | TCM QA with Tree Retrieval | 2025 | Retrieval for traditional medicine |

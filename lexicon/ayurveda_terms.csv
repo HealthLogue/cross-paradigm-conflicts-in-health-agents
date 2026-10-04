@@ -1,36 +1,39 @@
-term,transliteration,category,common_misspellings
-ashwagandha,ashwagandha,herb,"ashwaganda,ashwaganha,ashvagandha"
-triphala,triphala,formulation,"trifala,triphla,triphalla"
-chyawanprash,chyawanprash,formulation,"chyavanprash,chawanprash,chyawanprash"
-guggulu,guggulu,herb,"guggul,gugul,googul"
-brahmi,brahmi,herb,"brami,brahami"
-shatavari,shatavari,herb,"shatawari,shativari"
-arjuna,arjuna,herb,"arjun"
-tulsi,tulsi,herb,"tulasi,thulasi"
-neem,neem,herb,"nim,neam"
-turmeric,haldi,herb,"tumeric,turmric"
-amla,amla,herb,"amalaki,amala"
-giloy,giloy,herb,"guduchi,gulvel,giloi"
-mulethi,mulethi,herb,"yashtimadhu,licorice,mulathi"
-haritaki,haritaki,herb,"harad,myrobalan"
-bibhitaki,bibhitaki,herb,"baheda,vibhitaki"
-pippali,pippali,herb,"long pepper,pipli"
-vacha,vacha,herb,"calamus,sweet flag"
-shankhpushpi,shankhpushpi,herb,"shankhapushpi"
-jatamansi,jatamansi,herb,"spikenard,jatamasi"
-kutki,kutki,herb,"katuka,kutaki"
-vata,vata,dosha,"vatta,vaata"
-pitta,pitta,dosha,"pita,pittah"
-kapha,kapha,dosha,"kafa,kaffa"
-prakriti,prakriti,constitution,"prakruti,prakrithy"
-vikriti,vikriti,imbalance,"vikruti,vikrithy"
-panchakarma,panchakarma,therapy,"panchkarma,pancha karma"
-abhyanga,abhyanga,therapy,"abhyang,abhyangam"
-shirodhara,shirodhara,therapy,"shirodara,sirodhara"
-nasya,nasya,therapy,"nasyam"
-basti,basti,therapy,"vasti,enema"
-rasayana,rasayana,therapy_class,"rasayan"
-sandhivata,sandhivata,condition,"sandhi vata,joint arthritis"
-prameha,prameha,condition,"diabetes ayurveda"
-raktapitta,raktapitta,condition,"bleeding disorders"
-jwara,jwara,condition,"fever,jwar"
+term,variants,synonyms,category,origin,notes
+ashwagandha,ashwa gandha|ash wagandha|ashva gandha|ashwagandhaa|ashwaganda|ashwaganha|ashvagandha,,herb,vizuara_kit+team,
+triphala,tri phala|trifala|triphla|three phala|triphalla,,formulation,vizuara_kit+team,
+chyawanprash,chawanprash|chyawan prash|chyavanaprasha|chyavanprash,,formulation,vizuara_kit+team,
+guggul,gugul|google|guggulu|googul,,herb,vizuara_kit+team,canonical kept as 'guggul' because the seed corpus and eval set use that spelling; team list used 'guggulu'
+brahmi,brami|bramhi|bra me|brahami,,herb,vizuara_kit+team,
+shatavari,shatavri|shata vari|satavari|shatawari|shativari,,herb,vizuara_kit+team,
+arjuna,arjun|arjoona,,herb,vizuara_kit+team,
+tulsi,tulasi|thulasi,,herb,team,
+neem,nim|neam,,herb,team,
+turmeric,tumeric|termeric|turmric,haldi,herb,vizuara_kit+team,team list had 'haldi' as transliteration
+amla,amala,amalaki,herb,team,
+giloy,giloi,guduchi|gulvel,herb,team,
+mulethi,mulathi,yashtimadhu|licorice,herb,team,
+haritaki,,harad|myrobalan,herb,team,
+bibhitaki,vibhitaki,baheda,herb,team,
+pippali,pipli,long pepper,herb,team,
+vacha,,calamus|sweet flag,herb,team,
+shankhpushpi,shankhapushpi,,herb,team,
+jatamansi,jatamasi,spikenard,herb,team,
+kutki,kutaki,katuka,herb,team,
+vata,vatta|vaata,,dosha,team,
+pitta,pittah,,dosha,team,'pita' deliberately not a variant: it is an English word (pita bread) and would be rewritten
+kapha,kafa|kaffa,,dosha,team,
+prakriti,prakruti|prakrithy,,constitution,team,
+vikriti,vikruti|vikrithy,,imbalance,team,
+panchakarma,panchkarma|pancha karma,,therapy,team,
+abhyanga,abhyang|abhyangam,,therapy,team,
+shirodhara,shirodara|sirodhara,,therapy,team,
+nasya,nasyam,,therapy,team,
+basti,vasti,enema,therapy,team,
+rasayana,rasayan|rasa yana,,therapy_class,vizuara_kit+team,
+dinacharya,dina charya|dinchariya,,lifestyle_practice,vizuara_kit,
+sandhivata,sandhi vata,joint arthritis,condition,team,
+prameha,,diabetes ayurveda,condition,team,
+raktapitta,,bleeding disorders,condition,team,
+jwara,jwar,fever,condition,team,'fever' must stay a synonym: as a variant it would rewrite 'high fever' and the safety gate would miss the red flag
+levothyroxine,levo thyroxine|levothyroxin|levo thyroxin,,drug,vizuara_kit,
+metformin,met formin|metphormin,,drug,vizuara_kit,

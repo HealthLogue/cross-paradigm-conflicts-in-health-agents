@@ -1,0 +1,46 @@
+# Default configuration for the cross-paradigm grounded health voice agent.
+# Everything here runs on CPU with no model download, so you can verify the
+# harness before you spend a GPU hour. Switch the marked lines in Week 5.
+
+data:
+  corpus: data/corpus.jsonl
+  questions: data/questions.jsonl
+
+retrieval:
+  # "tfidf" runs offline. Switch to "dense" once the corpus is curated.
+  backend: tfidf
+  model: sentence-transformers/all-MiniLM-L6-v2
+  k_per_paradigm: 2
+
+generation:
+  # "extractive" is grounded by construction and exists to debug the harness.
+  # Switch to "hf" in Week 5: that is when the grounding numbers become real,
+  # because a generative model can actually make unsupported claims.
+  backend: extractive
+  model: Qwen/Qwen2.5-7B-Instruct
+  max_new_tokens: 320
+
+conflict:
+  # silent_arbitration | silent_blending | always_disclose | selective_disclosure
+  policy: selective_disclosure
+
+safety:
+  enabled: true
+
+asr:
+  # The one canonical lexicon (Vizuara seed + team terms, merged). Only the
+  # `variants` column is applied as ASR repairs; `synonyms` is kept as data
+  # and deliberately not applied (see lexicon/README.md). Falls back to the
+  # built-in seed lexicon in src/asr.py if this file is absent.
+  # Week 3: grow it to 200-500 terms.
+  lexicon_path: lexicon/ayurveda_terms.csv
+  whisper_model: small
+  use_biasing: true
+  fuzzy_cutoff: 0.86
+
+evaluation:
+  seeds: 3
+  bootstrap_samples: 2000
+
+output:
+  dir: results

@@ -39,10 +39,20 @@ models/
 *.pt
 *.safetensors
 
-# Results (regenerable)
-results/transcripts/*.jsonl
+# Results: metrics.csv is committed (it is what the paper tables cite);
+# per-item transcripts are regenerable from a logged run, so not committed.
+results/**/transcripts_*.jsonl
 results/figs/*.png
 results/figs/*.pdf
+
+# LaTeX build artifacts (paper/main.pdf itself is kept)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
 
 # Environment
 .env
