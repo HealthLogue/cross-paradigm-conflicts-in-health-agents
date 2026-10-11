@@ -206,4 +206,5 @@ The seed data also uses `thyroid` (the flagship ashwagandha + levothyroxine exam
 | 2026-10-03 | Lexicon: canonical spelling `guggul` (not `guggulu`); English names/glosses moved to a non-applied `synonyms` column | Seed data uses `guggul`; "fever"→"jwara" as a repair would hide red flags from the safety gate |
 | PENDING | Evidence-tier ordering per paradigm (team v0 vs code) | See `PROVENANCE_SCHEMA.md` → Open decisions. Resolve before Week 3 curation |
 | PENDING | Add v0 metadata fields (citation, year, curator, ...) to `ProvenanceRecord`? | Same |
+| PENDING | Step 3: all 12 schema, model and team decisions (includes the two rows above) | Tracked with background and recommendations in [`docs/decisions/2026-10_step3_decision_log.md`](docs/decisions/2026-10_step3_decision_log.md) |
 | | | |

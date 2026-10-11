@@ -26,6 +26,7 @@ This is the **single project repository**. It combines the team's research plan 
 
 | If you want to… | Open |
 |---|---|
+| **Know exactly what to do next, step by step** | [`ACTION_PLAN.md`](ACTION_PLAN.md): checklist, mind map, 6-week plan |
 | See what the finished paper should look like | [`paper/main.pdf`](paper/main.pdf). Every `XX.X` is a number our experiments must produce |
 | Read the mentors' guidance (roadmap, venues, "when you feel stuck") | [`docs/VIZUARA_GUIDE.md`](docs/VIZUARA_GUIDE.md) |
 | Know what to do this week | [`MILESTONES.md`](MILESTONES.md) |
