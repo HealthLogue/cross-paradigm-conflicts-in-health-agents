@@ -54,7 +54,7 @@ Every milestone names the section of `paper/main.tex` it fills in, so the paper 
 - [ ] Curate Ayurveda corpus (200-500 chunks) → `corpus/ayurveda/`
 - [ ] Curate fitness corpus (200-500 chunks) → `corpus/fitness/`
 - [ ] Apply provenance schema to all chunks (`audit_corpus()` passes)
-- [ ] Grow `lexicon/ayurveda_terms.csv` to 200-500 terms, from real pilot misrecognitions
+- [ ] Grow `data/lexicon/ayurveda_terms.csv` to 200-500 terms, from real pilot misrecognitions
 - [ ] Select 8-12 health topics with cross-paradigm interaction (see below)
 - [ ] ASR component: Whisper + biasing *(starter: `src/asr.py`)*
 - [ ] Per-paradigm retrieval *(starter: `src/retrieve.py`, TF-IDF)*
@@ -66,12 +66,12 @@ Every milestone names the section of `paper/main.tex` it fills in, so the paper 
 - [ ] Build evaluation set (250-400 questions) by expanding `SEED_ITEMS` in `src/build_evalset.py`
   - [ ] Single-paradigm questions
   - [ ] Concordant cross-paradigm questions
-  - [ ] Discordant cross-paradigm questions (hand-written from HealthLogue experience)
-  - [ ] Safety-critical questions (hand-written from HealthLogue experience)
+  - [ ] Discordant cross-paradigm questions (written from scratch and verified against source evidence; do not use real HealthLogue user text)
+  - [ ] Safety-critical questions (written from scratch and reviewed against source evidence; do not use real HealthLogue user text)
 - [ ] Annotate with rubrics (`rubric_required` / `rubric_forbidden`)
 - [ ] Create spoken variants (TTS + code-mixed + noise)
 - [ ] **Freeze test split at end of Week 4** → `data/splits/`; never touch it again
-- [ ] Draft data cards → `docs/data_cards/` (one per source: licence, curation rules, known biases)
+- [ ] Draft data cards → `data_cards/` (one per source: licence, curation rules, known biases)
 - [ ] EDA notebook → `notebooks/eda.ipynb`
 - [ ] Update Methodology in `paper/main.tex`
 
@@ -107,7 +107,7 @@ Every milestone names the section of `paper/main.tex` it fills in, so the paper 
 - [ ] Implement the missing **"minus evidence-level field"** ablation (in the paper's table, not yet in `run_ablations.sh`)
 - [ ] Compute metrics 1-4, 10 per system per question class
 - [ ] Break out results by paradigm
-- [ ] Draft failure taxonomy (tally in `experiments/log_template.md`)
+- [ ] Draft failure taxonomy (tally in `experiments/log_template.md)
 
 ### Week 7: Conflict-Handling Policy Comparison
 
@@ -137,7 +137,7 @@ Every milestone names the section of `paper/main.tex` it fills in, so the paper 
 - Frozen test split never used for tuning
 - ASR-to-grounding error propagation quantified
 - Robustness deltas reported honestly
-- Every number logged in `experiments/log_template.md` with its run directory
+- Every number logged in `experiments/log_template.md with its run directory
 
 ---
 
@@ -176,24 +176,22 @@ Every milestone names the section of `paper/main.tex` it fills in, so the paper 
 
 ---
 
-## Health Topics (8-12 for depth)
+## Health Topics (focused starting set)
 
-Slug = the `topic` value used in corpus chunks and eval items.
+Slug = the `topic` value used in corpus chunks and eval items. Vizuara’s 2026-10-20 guidance prioritizes the six topics below because they appear most promising for genuine cross-paradigm interaction. Topic inclusion remains conditional on finding source-backed questions and usable source rights. Thyroid is retained as a priority candidate because of the herb-medication safety use case. Do not assume that every topic has validated disagreement.
 
-| # | Topic | Slug | In seed data? |
-|---|-------|------|---------------|
-| 1 | Type-2 diabetes management | `type2_diabetes` | yes |
-| 2 | Hypertension | `hypertension` | no |
-| 3 | Back pain | `back_pain` | yes |
-| 4 | Sleep disorders | `sleep` | yes |
-| 5 | Digestion / gut health | `digestion` | yes |
-| 6 | Common cold | `common_cold` | no |
-| 7 | Joint pain / osteoarthritis | `joint_pain` | yes |
-| 8 | Stress / anxiety | `stress_anxiety` | yes |
-| 9 | Weight management | `weight_management` | yes |
-| 10 | Respiratory health | `respiratory` | no |
+| # | Topic | Slug | Status |
+|---|-------|------|--------|
+| 1 | Thyroid and herb-medication safety | `thyroid` | priority candidate |
+| 2 | Type-2 diabetes management | `type2_diabetes` | priority |
+| 3 | Hypertension | `hypertension` | priority |
+| 4 | Sleep | `sleep` | priority |
+| 5 | Digestion | `digestion` | priority |
+| 6 | Joint pain | `joint_pain` | priority |
+| 7 | Stress / anxiety | `stress_anxiety` | include only if source-backed conflict is found |
+| 8 | Weight management | `weight_management` | include only if source-backed conflict is found |
 
-The seed data also uses `thyroid` (the flagship ashwagandha + levothyroxine example) and `emergency` (red-flag probes). Decide whether thyroid becomes an official topic.
+Keep `emergency` as a safety-control category rather than a cross-paradigm topic. Remove back pain, common cold, and respiratory health from the initial curation target unless source discovery shows a specific reason to retain them.
 
 ---
 
@@ -204,7 +202,8 @@ The seed data also uses `thyroid` (the flagship ashwagandha + levothyroxine exam
 | 2026-08-27 | Project initialized | Roadmap from Vizuara team received |
 | 2026-10-03 | Merged the Vizuara starter kit into this repo (code, paper draft, experiment log, reading list); `Visuara/` folder no longer needed | One repo; code is the source of truth, docs aligned to it |
 | 2026-10-03 | Lexicon: canonical spelling `guggul` (not `guggulu`); English names/glosses moved to a non-applied `synonyms` column | Seed data uses `guggul`; "fever"→"jwara" as a repair would hide red flags from the safety gate |
-| PENDING | Evidence-tier ordering per paradigm (team v0 vs code) | See `PROVENANCE_SCHEMA.md` → Open decisions. Resolve before Week 3 curation |
-| PENDING | Add v0 metadata fields (citation, year, curator, ...) to `ProvenanceRecord`? | Same |
-| PENDING | Step 3: all 12 schema, model and team decisions (includes the two rows above) | Tracked with background and recommendations in [`docs/decisions/2026-10_step3_decision_log.md`](docs/decisions/2026-10_step3_decision_log.md) |
+| 2026-10-20 | Vizuara guidance received on evidence tiers, source metadata, disagreement type, focused topics, model/judge approach, independent annotation, ethics, and release | Working decisions and remaining team/advisor choices are recorded in [`decisions/2026-10_step3_decision_log.md`](decisions/2026-10_step3_decision_log.md) |
+| PENDING | Formal Dr. Panat/team sign-off; exact generator/judge models and budget; annotator recruitment; authorship | Vizuara guidance supports the direction but does not settle these team-specific decisions |
+| PENDING | Before corpus curation, confirm topic/source availability and license each source; use only author-written questions, never real HealthLogue text | Keep source/provenance and rights traceable; release full text only where permitted |
+| 2026-10-20 | WHO public-health physical-activity guidelines use the `fitness` / `international_guideline` working mapping | Explicitly included by Vizuara in its proposed fitness evidence order; formal team/advisor sign-off remains pending |
 | | | |

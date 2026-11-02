@@ -155,29 +155,36 @@ def build_seed_corpus() -> list[Chunk]:
     return chunks
 
 
-def fetch_live_sources() -> list[Chunk]:
-    """Placeholder hook for your Week 3 curation pass.
+def load_curated_corpus(corpus_dir: str | Path = "corpus") -> list[Chunk]:
+    """Load all curated JSONL chunk files from corpus/<paradigm>/*.jsonl."""
+    root = Path(corpus_dir)
+    chunks: list[Chunk] = []
+    if not root.exists():
+        return chunks
+    for jsonl_path in sorted(root.rglob("*.jsonl")):
+        with jsonl_path.open(encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    chunks.append(Chunk.from_json(json.loads(line)))
+    return chunks
 
-    Implement per-source parsers here: fetch, strip boilerplate, split into
-    200-400 token chunks, and attach a ProvenanceRecord to each. Keep raw text
-    out of git where the licence forbids redistribution; commit the curation
-    script and the provenance records instead.
-    """
-    raise NotImplementedError(
-        "Week 3 task: implement per-source fetching and chunking. "
-        "Start with AYUSH government publications, which are public."
-    )
+
+def fetch_live_sources() -> list[Chunk]:
+    """Load curated source chunks from corpus/<paradigm>/*.jsonl."""
+    return load_curated_corpus("corpus")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the three-paradigm corpus.")
     parser.add_argument("--out", default="data/corpus.jsonl")
-    parser.add_argument("--fetch", action="store_true", help="also pull live public sources")
+    parser.add_argument("--fetch", action="store_true", help="also include curated sources")
+    parser.add_argument("--seed-only", action="store_true", help="write only the 15 seed chunks")
     args = parser.parse_args()
 
     chunks = build_seed_corpus()
-    if args.fetch:
-        chunks.extend(fetch_live_sources())
+    if not args.seed_only:
+        chunks.extend(load_curated_corpus("corpus"))
 
     report = audit_corpus(chunks)
     if report["problems"]:

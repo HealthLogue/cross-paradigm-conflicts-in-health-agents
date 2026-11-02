@@ -11,9 +11,9 @@ Harshul, this kit is what your finished research could look like, assembled befo
 > | `paper/main.pdf`, `paper/` | unchanged: `paper/` |
 > | "Clone the repo" (`crossmed-voice-starter`) | not needed; the starter code is this repo's `src/`, `configs/`, `scripts/`, `experiments/` |
 > | the starter repo's `README.md` | merged into the top-level `README.md` |
-> | `prompts/ayurveda_terms_seed.csv`, `data/ayurveda_terms.csv` | merged into `lexicon/ayurveda_terms.csv` (config `asr.lexicon_path`) |
-> | the literature list below | also in `literature/READING_LIST.md`, cross-referenced in `literature/LITERATURE_MATRIX.md` |
-> | the roadmap below | expanded into checklists in `MILESTONES.md` |
+> | `prompts/ayurveda_terms_seed.csv`, `data/ayurveda_terms.csv` | merged into `data/lexicon/ayurveda_terms.csv` (config `asr.lexicon_path`) |
+> | the literature list below | also in `docs/literature/READING_LIST.md`, cross-referenced in `docs/literature/LITERATURE_MATRIX.md` |
+> | the roadmap below | expanded into checklists in [`MILESTONES.md`](MILESTONES.md) |
 
 ## Start here
 ### Read this first

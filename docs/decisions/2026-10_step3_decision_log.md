@@ -2,12 +2,12 @@
 
 |                  |                                                                                                                                                                                 |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Status**       | 🟡 Open: Email / meeting with Dr. Panat not yet held                                                                                                                            |
+| **Status**       | 🟡 Vizuara guidance received 2026-10-20; Dr. Panat formal sign-off and selected model/budget details remain open                                                                                                                            |
 | **Created**      | 2026-10-11                                                                                                                                                                      |
 | **Owners**       | Parv & Harshul                                                                                                                                                                  |
 | **Sign-off**     | Dr. Panat (advisor)                                                                                                                                                             |
 | **Target venue** | ACL 2027 via ARR, submission deadline 4 Jan 2027 (fallback: Findings / EMNLP 2027)                                                                                              |
-| **Related**      | [`ACTION_PLAN.md`](../../ACTION_PLAN.md) Step 3 · [`PROVENANCE_SCHEMA.md`](../../PROVENANCE_SCHEMA.md) → Open decisions · [`MILESTONES.md`](../../MILESTONES.md) → Decision Log |
+| **Related**      | [`ACTION_PLAN.md`](../ACTION_PLAN.md) Step 3 · [`PROVENANCE_SCHEMA.md`](../PROVENANCE_SCHEMA.md) → Open decisions · [`MILESTONES.md`](../MILESTONES.md) → Decision Log |
 
 This file serves three purposes:
 
@@ -286,9 +286,7 @@ These weren't in the original plan. They're needed because the target is now a m
 #### 10. Where the questions come from (ethics)
 
 - `CLAUDE.md` suggests drawing the discordant and safety questions from **HealthLogue experience**.
-- **If they come from real user logs:**
-  - Is consent or IRB approval needed?
-  - How is the data anonymised?
+- **Working decision from Vizuara:** write all questions from scratch using general research patterns. Do not use real HealthLogue user text in this study. Revisit ethics review if that scope changes.
 - **If the team writes them**, say so in the paper.
 - ACL requires an ethics statement either way.
 
@@ -322,39 +320,41 @@ These weren't in the original plan. They're needed because the target is now a m
 
 | # | Decision | Status | Outcome | Justification (one line, reusable in the paper) | Decided by | Date |
 |---|---|---|---|---|---|---|
-| 1 | Ayurveda tier order (+ trial tier?) | 🟡 | | | | |
-| 2 | Allopathic tiers | 🟡 | | | | |
-| 3 | Fitness tiers | 🟡 | | | | |
-| 4 | Extra metadata fields | 🟡 | | | | |
-| 5 | `disagreement_type` / `partial` | 🟡 | | | | |
-| 6 | Topic list | 🟡 | | | | |
-| 7 | Generator model(s) + budget | 🟡 | | | | |
-| 8 | Judge model + validation size | 🟡 | | | | |
-| 9 | Expert annotators + agreement subset | 🟡 | | | | |
-| 10 | Question source / ethics | 🟡 | | | | |
-| 11 | Release plan + licences | 🟡 | | | | |
-| 12 | Authors, order, roles | 🟡 | | | | |
+| 1 | Ayurveda tier order (+ trial tier?) | ✅ Guidance received | AYUSH guidance > pharmacopoeia > clinical trials > classical texts > secondary commentary; include a clinical-trial tier below pharmacopoeia | Current AYUSH safety guidance keeps contemporary interaction cautions visible; tier order remains within paradigm | Vizuara Research | 2026-10-20 |
+| 2 | Allopathic tiers | ✅ Guidance received | Clinical guidelines > systematic reviews > single studies > consumer health pages | Guidelines synthesize review evidence | Vizuara Research | 2026-10-20 |
+| 3 | Fitness tiers | ✅ Guidance received | International guidelines > professional position stands > national guidance > single studies; add a systematic-review tier only if such sources are curated | Matches the intended source set; avoid an unused tier | Vizuara Research | 2026-10-20 |
+| 4 | Extra metadata fields | ✅ Guidance received | Record year, full citation, language, curator; working schema also retains curated date and paradigm-specific note from the original proposal | Capture source and curation provenance while collection is underway | Vizuara Research | 2026-10-20 |
+| 5 | `disagreement_type` / `partial` | ✅ Guidance received | Add `disagreement_type` (`mechanism_differs` / `recommendation_conflicts` / `evidence_level_gap`); do not add `partial` agreement label | The disagreement type supports failure analysis while the three-way agreement label remains sufficient | Vizuara Research | 2026-10-20 |
+| 6 | Topic list | ✅ Guidance received | Prioritize thyroid, diabetes, hypertension, sleep, digestion, and joint pain; keep stress/weight only if real source conflicts are found | Focus curation on topics with genuine cross-paradigm disagreement | Vizuara Research | 2026-10-20 |
+| 7 | Generator model(s) + budget | 🟡 Open | Use one open and one API generator; exact models and budget not selected | Preserve reproducibility and compare against a stronger API model | Vizuara Research recommendation; team selection pending | 2026-10-20 |
+| 8 | Judge model + validation size | ✅ Guidance received | Use a judge from a different model family than the generator; validate against human ratings on about 50 items | Reduce same-family judge bias and measure agreement with human review | Vizuara Research | 2026-10-20 |
+| 9 | Expert annotators + agreement subset | ✅ Guidance received | Two annotators independently label about 20% of questions; calculate Cohen’s kappa; seek a BAMS reviewer for Ayurveda labels | Independent overlap estimates label reliability; domain review improves Ayurveda label validity | Vizuara Research | 2026-10-20 |
+| 10 | Question source / ethics | ✅ Guidance received | Write questions ourselves, inspired by patterns but using no real HealthLogue user text | Avoid using real user data in this study | Vizuara Research | 2026-10-20 |
+| 11 | Release plan + licences | ✅ Guidance received | Release questions, provenance, links, and code; release source text only where the licence permits | Reproducibility without violating source terms | Vizuara Research | 2026-10-20 |
+| 12 | Authors, order, roles | 🟡 Open | No authorship decision included in the reply | Agree roles and order with collaborators before manuscript submission | Pending team discussion | |
 
 **Meeting notes:**
 
-- Date:
-- Attendees:
-- Other points raised:
+- Date of written feedback: 2026-10-20.
+- Feedback from: Vizuara Research (email/thread pasted by Harshul on 2026-11-01).
+- Vizuara agreed with the proposed source-tier ordering, added an Ayurveda clinical-trial tier below pharmacopoeia, approved extra metadata and disagreement type, recommended focusing on six stronger topics, and supported a two-model-family evaluation with independent human review.
+- Vizuara recommended author-written questions rather than using real HealthLogue user text and supported releasing source text only where rights permit.
+- Still to settle with the team/advisor: formal Dr. Panat sign-off; exact topic list and source-to-paradigm mapping; generator choices, judge family, and budget; annotation recruitment; any consent/IRB implications if the plan changes to real user text; authorship; and submission feasibility. The pasted guidance mentions a 20 November deadline and one in-person presenter, which should be rechecked against the official workshop call before planning around it.
 
 ---
 
-## After the meeting
+## After receiving Vizuara’s written feedback
 
-- [ ] Fill in the [Decision record](#decision-record) and set this file's **Status** to ✅.
-- [ ] Add one summary row to the `MILESTONES.md` Decision Log that links back to this file.
-- [ ] Update `PROVENANCE_SCHEMA.md`: move the resolved items out of "Open decisions".
-- [ ] Apply the schema changes in `src/provenance.py`:
-  - `EVIDENCE_TIERS`.
-  - The new `ProvenanceRecord` fields.
-  - `Chunk.from_json`.
-- [ ] Rerun `bash scripts/setup.sh`, and confirm that `audit_corpus()` still passes.
-- [ ] Update `paper/main.tex`: the author block (#12) and the tier justification in Methodology (#1-#3).
-- [ ] Start corpus curation (Step 7).
+- [x] Record the source-tier, metadata, disagreement-type, topic, judge, annotation, ethics, and release guidance above.
+- [x] Apply the approved working evidence tiers and optional provenance metadata in `src/provenance.py`; record the same in `PROVENANCE_SCHEMA.md`.
+- [x] Add optional `disagreement_type` validation to the question loader; the existing metrics do not consume it, so labels remain analysis metadata.
+- [ ] Confirm the working WHO-to-`fitness` mapping and final topic/source scope with the team/advisor; check rights for each source before curation.
+- [ ] Obtain formal Dr. Panat/team sign-off on the working decisions and any changes from the Vizuara proposal.
+- [ ] Select the open/API generator and a different-family judge; agree on compute/API budget.
+- [ ] Recruit/confirm independent annotators and an Ayurveda reviewer; define the overlap sample and adjudication procedure.
+- [ ] Confirm author roles and order.
+- [ ] Rerun unit/schema checks and `audit_corpus()` on the starter corpus; then curate a small, source-verified pilot.
+- [ ] Recheck the official workshop call, deadline, format, and in-person attendance requirement before relying on submission logistics.
 
 ---
 

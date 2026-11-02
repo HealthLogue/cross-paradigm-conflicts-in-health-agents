@@ -30,10 +30,10 @@ safety:
 asr:
   # The one canonical lexicon (Vizuara seed + team terms, merged). Only the
   # `variants` column is applied as ASR repairs; `synonyms` is kept as data
-  # and deliberately not applied (see lexicon/README.md). Falls back to the
+  # and deliberately not applied (see docs/LEXICON.md). Falls back to the
   # built-in seed lexicon in src/asr.py if this file is absent.
   # Week 3: grow it to 200-500 terms.
-  lexicon_path: lexicon/ayurveda_terms.csv
+  lexicon_path: data/lexicon/ayurveda_terms.csv
   whisper_model: small
   use_biasing: true
   fuzzy_cutoff: 0.86

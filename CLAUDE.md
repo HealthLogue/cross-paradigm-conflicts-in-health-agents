@@ -40,23 +40,23 @@ This repo merges the Vizuara starter kit (code, paper draft, experiment log)
 into the team's original planning repo. Code is the source of truth: where a
 planning doc and the code disagree, the code is what produces numbers, and the
 doc should be fixed (or the disagreement logged as an open decision in
-`PROVENANCE_SCHEMA.md`).
+`docs/PROVENANCE_SCHEMA.md`).
 
 ```
 src/                 the pipeline (below)
 configs/default.yaml everything tunable; the Week 5 switches are marked
 scripts/             setup.sh plus the three experiment runners
-experiments/         log_template.md: one row per run, maps onto paper tables
+docs/experiments/   log_template.md: one row per run, maps onto paper tables
 paper/               NeurIPS-format draft (main.tex), refs, figures; the XX.X cells are ours to fill
 prompts/             active prompts (mirror of src/ strings); prompts/drafts/ = team's richer v0 designs
-lexicon/             ayurveda_terms.csv, the ONE ASR biasing lexicon (config: asr.lexicon_path)
+data/lexicon/        ayurveda_terms.csv, the ONE ASR biasing lexicon (config: asr.lexicon_path)
 corpus/<paradigm>/   home for curated chunk JSONL from the Week 3 curation pass
 data/                generated corpus.jsonl + questions.jsonl; audio/, splits/ etc. for later weeks
 results/<run>/       metrics.csv + transcripts_*.jsonl written by src/run_eval.py
-literature/          LITERATURE_MATRIX.md (tracking) and READING_LIST.md (Vizuara's verified 20)
+docs/literature/    LITERATURE_MATRIX.md (tracking) and READING_LIST.md (Vizuara's verified 20)
 docs/                VIZUARA_GUIDE.md (mentor's kit guide: roadmap, venues, "when stuck"), data_cards/
-PROVENANCE_SCHEMA.md human-readable schema; must match src/provenance.py
-MILESTONES.md        week-by-week checklist and decision log
+docs/PROVENANCE_SCHEMA.md human-readable schema; must match src/provenance.py
+docs/MILESTONES.md   week-by-week checklist and decision log
 ```
 
 ```
@@ -115,14 +115,14 @@ switched on. Flag this if asked to interpret that number.
    boilerplate, chunk to 200-400 tokens, attach a full `ProvenanceRecord`. Keep
    raw text out of git where licensing forbids redistribution; commit the
    curation script and provenance records instead. Write a data card per source.
-2. **Week 3, lexicon.** Grow `lexicon/ayurveda_terms.csv` to 200-500 terms. Harvest
+2. **Week 3, lexicon.** Grow `data/lexicon/ayurveda_terms.csv` to 200-500 terms. Harvest
    real misrecognitions from pilot transcripts rather than guessing them. Only
    put true misrecognitions in `variants`; English names and glosses go in
    `synonyms`, which the code does not apply (a variant like "fever" -> "jwara"
    would hide the red flag in "high fever" from the safety gate).
 3. **Week 4, eval set.** Expand `SEED_ITEMS`. The discordant and
    safety-critical classes are the most valuable artifact in the project and
-   should come from real HealthLogue experience. Freeze the test split and
+   should be written from scratch using general research patterns, not copied or paraphrased from real HealthLogue user text. Freeze the test split and
    never touch it again.
 4. **Week 5, make the metrics real.** Swap `supports()` for NLI, the conflict
    detector for a real model, rubric scoring for an LLM judge. Hand-validate
@@ -143,7 +143,7 @@ switched on. Flag this if asked to interpret that number.
 - Metric 6 (conflict disclosure quality) has no dedicated column; the paper
   defines it as rubric score hand-validated on a sample. Add the column when
   the LLM judge lands, and the log row in the same commit.
-- `PROVENANCE_SCHEMA.md` lists open schema decisions (evidence-tier ordering,
+- `docs/PROVENANCE_SCHEMA.md` lists open schema decisions (evidence-tier ordering,
   extra metadata fields). Do not resolve them in code without the team.
 
 ## Things to push back on

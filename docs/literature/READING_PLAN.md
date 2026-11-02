@@ -80,7 +80,7 @@ The two questions that actually produce the gap memo are **"Limitation they DON'
 - [ ] ≥15 have a full 7–10 sentence summary (the 6 deep-reads plus the most load-bearing 9)
 - [ ] Gap Analysis Memo drafted at `docs/GAP_ANALYSIS_MEMO.md` (2 pages, outline per Notion)
 - [ ] 2–3 candidate framings, each naming a **specific gap** and the **specific papers that leave it open**
-- [ ] Metrics / corpora / baselines listed explicitly (acceptance criterion from `MILESTONES.md`)
+- [ ] Metrics / corpora / baselines listed explicitly (acceptance criterion from `../docs/MILESTONES.md`)
 - [ ] Scope and ethics boundaries stated
 - [ ] Matrix exported to `.xlsx`
-- [ ] Reviewed with Dr. Panat and Abraar → problem statement frozen → logged in `MILESTONES.md` Decision Log
+- [ ] Reviewed with Dr. Panat and Abraar → problem statement frozen → logged in `../docs/MILESTONES.md` Decision Log

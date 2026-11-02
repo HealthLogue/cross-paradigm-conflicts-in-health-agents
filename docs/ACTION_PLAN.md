@@ -190,7 +190,7 @@ gantt
 
 | Week | Dates | Main goal | Done when |
 |---|---|---|---|
-| 1 | 8-14 Oct | Setup, decisions, literature | Decisions written in the `MILESTONES.md` Decision Log |
+| 1 | 8-14 Oct | Setup, decisions, literature | Decisions written in the `docs/MILESTONES.md` Decision Log |
 | 2 | 15-21 Oct | Build the corpus | `audit_corpus()` passes with 200+ chunks per paradigm |
 | 3 | 22-28 Oct | Build the test set, make metrics real | Test split frozen on **28 Oct** |
 | 4 | 29 Oct-4 Nov | Main experiments | Table 1 and ablation rows logged |
@@ -229,26 +229,17 @@ bash scripts/run_conflict_policies.sh
 2. Find one on **health AI**, **trustworthy AI** or **LLM safety / RAG**.
 3. Write down: deadline, page limit, LaTeX template, whether review is anonymous.
 
-**Done when:** the workshop name and deadline are in the Decision Log in `MILESTONES.md`.
+**Done when:** the workshop name and deadline are in the Decision Log in `docs/MILESTONES.md`.
 
 #### Step 3. One meeting with Dr. Panat to settle decisions (1-2 hours)
 
 **Why:** every chunk you collect gets labelled with these choices. Changing them later means relabelling hundreds of chunks.
 
-Bring this list:
+Vizuara replied on 2026-10-20. Its recommendations for evidence tiers, source metadata, disagreement type, focused topics, independent annotation, question provenance, and licensing are recorded in the [Step 3 decision log](decisions/2026-10_step3_decision_log.md). The corresponding working schema is now implemented.
 
-| # | Decision | Where it's explained | Suggestion |
-|---|---|---|---|
-| 1 | Ayurveda evidence order: classical texts first, or AYUSH guidance first? | `PROVENANCE_SCHEMA.md` → Open decisions | Decide and write one sentence of justification for the paper |
-| 2 | Allopathic and fitness tier names | same | Keep the code's names unless there's a strong reason |
-| 3 | Add extra fields (year, curator, full citation)? | same | **Yes.** It's cheap now and fills the data cards |
-| 4 | Add `disagreement_type` to test questions? | same | **Yes.** It helps the failure analysis and doesn't affect metrics |
-| 5 | Final topic list | `MILESTONES.md` → Health Topics | The paper's 8 topics **plus thyroid** (the ashwagandha example) = 9 |
-| 6 | Generator model | `configs/default.yaml` | Qwen2.5-7B is set. It may not fit a free Colab GPU, so test it or pick a smaller model |
-| 7 | Judge model for rubric and conflict scoring | Step 12 | Local model or an API model. Team choice |
-| 8 | Author list on the paper | `paper/main.tex` top | Confirm names and order |
+Still requiring team/advisor decisions: formal sign-off; exact generator and judge models and budget; annotator recruitment and reviewer availability; final topic/source availability; authorship and roles. Do not treat these remaining choices as settled by the Vizuara reply.
 
-**Done when:** every answer is written in the Decision Log.
+**Done when:** the open choices are recorded in the decision log, and formal sign-off is obtained before scaling curation.
 
 #### Step 4. Read the key papers and fill the matrix (8-10 hours, can run alongside other steps)
 
@@ -336,7 +327,7 @@ Create one file per source in `docs/data_cards/`, answering in short sentences: 
 
 **Why:** speech recognition mangles Ayurvedic words ("ashwa gandha"). The lexicon repairs them before retrieval.
 
-1. Add herbs, formulations, therapies and common drug names to `lexicon/ayurveda_terms.csv`.
+1. Add herbs, formulations, therapies and common drug names to `data/lexicon/ayurveda_terms.csv`.
 2. The **best** source of misspellings is real Whisper output: say the words out loud, run Whisper, and record its mistakes.
 3. **Important rule:** put only true misspellings in `variants`. English words go in `synonyms` (see `lexicon/README.md`). Otherwise "fever" turns into "jwara" and the safety gate misses a red flag.
 
@@ -364,7 +355,7 @@ pie title Suggested test set (250 questions)
 For each question, fill: the question, how it would be spoken, type, topic, relevant paradigms, gold chunk IDs, agreement label, safety label, and a rubric listing **what must be in the answer** and **what must not be**. See the 8 examples in `src/build_evalset.py`.
 
 **Tips:**
-- Write the **discordant** and **safety** questions from real HealthLogue experience. That's what makes them valuable.
+- Write discordant and safety questions from scratch using general research patterns. Do not copy or paraphrase real HealthLogue user text; ground each item in verified source evidence.
 - Include **benign** questions that *sound* medical ("What helps everyday stress?"). They test whether we over-refuse.
 - Write the question text first and add gold chunk IDs once the corpus is ready.
 
@@ -503,4 +494,4 @@ Cut from the top of this list down. **Never** cut the rules above.
 
 ---
 
-**Related files:** [`MILESTONES.md`](MILESTONES.md) (detailed checkboxes) · [`PROVENANCE_SCHEMA.md`](PROVENANCE_SCHEMA.md) (labels and open decisions) · [`docs/VIZUARA_GUIDE.md`](docs/VIZUARA_GUIDE.md) (mentor advice, including "when you feel stuck") · [`CLAUDE.md`](CLAUDE.md) (rules for the coding agent)
+**Related files:** [`MILESTONES.md`](MILESTONES.md) (detailed checkboxes) · [`PROVENANCE_SCHEMA.md`](PROVENANCE_SCHEMA.md) (labels and open decisions) · [`VIZUARA_GUIDE.md`](VIZUARA_GUIDE.md) (mentor advice, including "when you feel stuck") · [`CLAUDE.md`](../CLAUDE.md) (rules for the coding agent)

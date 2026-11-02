@@ -34,8 +34,15 @@ PARADIGMS: tuple[Paradigm, ...] = ("allopathic", "ayurveda", "fitness")
 # It is ablated in the paper; if removing it does not change disclosure
 # quality, simplify the schema and say so.
 EVIDENCE_TIERS: dict[Paradigm, list[str]] = {
-    "allopathic": ["systematic_review", "clinical_guideline", "single_study", "consumer_summary"],
-    "ayurveda": ["ayush_guidance", "pharmacopoeia_entry", "classical_text", "secondary_commentary"],
+    # Advisor guidance received 2026-10-20; working order pending formal sign-off.
+    "allopathic": ["clinical_guideline", "systematic_review", "single_study", "consumer_summary"],
+    "ayurveda": [
+        "ayush_guidance",
+        "pharmacopoeia_entry",
+        "clinical_trial",
+        "classical_text",
+        "secondary_commentary",
+    ],
     "fitness": ["international_guideline", "position_stand", "national_guidance", "single_study"],
 }
 
@@ -55,6 +62,12 @@ class ProvenanceRecord:
     source_class: SourceClass
     evidence_level: str
     claim_type: ClaimType
+    citation: str | None = None
+    year: int | None = None
+    language: str | None = None
+    curator: str | None = None
+    curated_date: str | None = None
+    paradigm_specific_note: str | None = None
 
     def citation_label(self) -> str:
         """Short label a voice agent can actually say out loud."""

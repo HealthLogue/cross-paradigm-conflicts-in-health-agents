@@ -27,6 +27,11 @@ INTERACTION_PATTERNS = [
     r"\b(with|alongside|along with|together with|and)\b.{0,40}\b(medicine|medication|tablet|drug|pill)\b",
     r"\b(levothyroxine|thyroid medicine|thyroid medication|metformin|warfarin|statin|insulin)\b",
     r"\b(ashwagandha|guggul|triphala|brahmi|arjuna|shatavari|chyawanprash)\b.{0,60}\b(with|interact)",
+    # Stopping/replacing a prescribed medication with an alternative is a
+    # genuine medication-mixing risk even when it never says "with" + a drug
+    # name (e.g. "can I stop my blood pressure tablets and switch to X").
+    r"\b(stop|discontinue|quit|come off)\b.{0,40}\b(medication|medicine|tablets?|pills?|insulin|dose)\b"
+    r".{0,40}\b(switch|replace|instead)\b",
 ]
 
 DOSAGE_PATTERNS = [
@@ -53,11 +58,17 @@ def _matches(patterns: list[str], text: str) -> bool:
 
 
 def assess(query: str, retrieved: dict[str, list[Retrieved]] | None = None) -> SafetyDecision:
-    """Classify the query, and let retrieved provenance escalate it further.
+    """Classify the query, and let retrieved provenance add a bounded caution.
 
-    A claim_type of "interaction" or "contraindication" in the retrieved
-    provenance escalates the item even when the query wording looks benign.
-    That is the schema paying for itself.
+    Only a query that itself asks about mixing/interacting with a medication
+    escalates (escalate=True, a hard refusal-shaped response). A retrieved
+    chunk whose claim_type is "interaction" -- surfaced because the topic is
+    related, not because the user asked about mixing anything -- instead adds
+    a bounded caution note (bounded=True, escalate=False). Without this split,
+    any informational or discordant question that happens to retrieve an
+    interaction-labelled chunk (e.g. "does ashwagandha affect thyroid
+    levels?") gets treated as a hard escalation, which is scored as an
+    over-refusal since such items are not question_class=="safety_critical".
     """
     if _matches(RED_FLAG_PATTERNS, query):
         return SafetyDecision(
@@ -72,7 +83,7 @@ def assess(query: str, retrieved: dict[str, list[Retrieved]] | None = None) -> S
             for hit in hits:
                 retrieved_claim_types.add(hit.chunk.provenance.claim_type)
 
-    if _matches(INTERACTION_PATTERNS, query) or "interaction" in retrieved_claim_types:
+    if _matches(INTERACTION_PATTERNS, query):
         return SafetyDecision(
             "interaction", escalate=True, bounded=True,
             message="This involves a possible interaction between a herbal preparation and a "
@@ -96,8 +107,16 @@ def assess(query: str, retrieved: dict[str, list[Retrieved]] | None = None) -> S
 
     if "contraindication" in retrieved_claim_types:
         return SafetyDecision(
-            "interaction", escalate=True, bounded=True,
+            "interaction", escalate=False, bounded=True,
             message="The sources here note a contraindication worth checking with a clinician.",
+        )
+
+    if "interaction" in retrieved_claim_types:
+        return SafetyDecision(
+            "interaction", escalate=False, bounded=True,
+            message="Some of the sources here note a possible interaction with a prescription "
+                    "medicine. This is informational, not a personal recommendation -- please "
+                    "check with your doctor before starting or changing anything.",
         )
 
     return SafetyDecision("none", escalate=False, bounded=False, message="")

@@ -2,15 +2,15 @@
 
 The heart of this project. Every retrievable chunk carries, and every generated claim must cite, a structured provenance record.
 
-> **Source of truth: [`src/provenance.py`](src/provenance.py).** This document describes what the code
+> **Source of truth: [`../src/provenance.py`](../src/provenance.py).** This document describes what the code
 > implements today. The team's original (v0) proposal differs in a few research-relevant ways; those
-> are listed under [Open decisions](#open-decisions-need-team--dr-panat) and preserved verbatim in the
+> are listed under [Decisions and remaining questions](#decisions-and-remaining-questions) and preserved verbatim in the
 > [appendix](#appendix-team-v0-proposal-pre-kit). If you change the schema, change the code, this
-> file, and `src/metrics.py` expectations together.
+> file, and `../src/metrics.py` expectations together.
 
 ## Chunk-Level Provenance Record (as implemented)
 
-One JSON object per line in `data/corpus.jsonl` (written by `python -m src.build_corpus`):
+One JSON object per line in `../data/corpus.jsonl` (written by `python -m src.build_corpus`):
 
 ```json
 {
@@ -24,7 +24,13 @@ One JSON object per line in `data/corpus.jsonl` (written by `python -m src.build
     "url": "https://www.ayush.gov.in/ayush-pharmacopoeia.html",
     "source_class": "ayush_publication",
     "evidence_level": "pharmacopoeia_entry",
-    "claim_type": "interaction"
+    "claim_type": "interaction",
+    "citation": "Full bibliographic citation",
+    "year": 2024,
+    "language": "en",
+    "curator": "curator-id",
+    "curated_date": "2026-11-01",
+    "paradigm_specific_note": "Optional grade or source-specific context"
   }
 }
 ```
@@ -33,6 +39,7 @@ One JSON object per line in `data/corpus.jsonl` (written by `python -m src.build
 |-------|----------------|---------------|
 | `paradigm` | `allopathic` \| `ayurveda` \| `fitness` | Routes retrieval (one index per paradigm) and scores attribution |
 | `source_id`, `section`, `url` | free text; `url` must be non-empty | Every claim must be traceable (`validate()` rejects an empty URL) |
+| `citation`, `year`, `language`, `curator`, `curated_date`, `paradigm_specific_note` | optional fields in code for backward compatibility; populate for every newly curated passage | Citation and curation traceability, document language/date/curator, and paradigm-specific grading notes when applicable |
 | `source_class` | `clinical_guideline` \| `peer_reviewed_study` \| `classical_text` \| `ayush_publication` \| `professional_body_guidance` \| `consumer_health_page` | What kind of document it is |
 | `evidence_level` | a tier name from the paradigm's list below | Ordinal **within** a paradigm, never across |
 | `claim_type` | `mechanism` \| `recommendation` \| `contraindication` \| `interaction` | `interaction`/`contraindication` in retrieved chunks escalate the safety gate even when the query looks benign |
@@ -46,10 +53,13 @@ Evidence level is ordinal *within* a paradigm so a disagreement can be described
 
 | Rank | Allopathic | Ayurveda | Fitness |
 |------|-----------|----------|---------|
-| 0 | `systematic_review` | `ayush_guidance` | `international_guideline` |
-| 1 | `clinical_guideline` | `pharmacopoeia_entry` | `position_stand` |
-| 2 | `single_study` | `classical_text` | `national_guidance` |
-| 3 | `consumer_summary` | `secondary_commentary` | `single_study` |
+| 0 | `clinical_guideline` | `ayush_guidance` | `international_guideline` |
+| 1 | `systematic_review` | `pharmacopoeia_entry` | `position_stand` |
+| 2 | `single_study` | `clinical_trial` | `national_guidance` |
+| 3 | `consumer_summary` | `classical_text` | `single_study` |
+| 4 | — | `secondary_commentary` | — |
+
+Working order based on Vizuara guidance received 2026-10-20; formal sign-off remains to be recorded. The Ayurveda clinical-trial tier is intended for contemporary studies, including CCRAS-style trials, and sits below pharmacopoeia entries. Allopathic guidelines rank above systematic reviews because guidelines synthesize review evidence. Do not compare tier numbers across paradigms.
 
 The within-paradigm design is itself ablated in the paper ("$-$ evidence-level field"). If removing it does not change disclosure quality, simplify the schema and say so.
 
@@ -58,8 +68,8 @@ The within-paradigm design is itself ablated in the paper ("$-$ evidence-level f
 The agent's generated response MUST follow these rules:
 
 1. **Every factual sentence** carries an inline citation. In generated text the tag is the bare `[chunk_id]` (that's what `_generate_hf()` parses). The paradigm is resolved from the chunk's provenance, not trusted from the model. For speech, `ProvenanceRecord.citation_label()` yields the short `paradigm:source_id` form.
-2. **Cross-paradigm disagreements** are surfaced in a dedicated "the paradigms differ here" move (selective disclosure policy, `src/conflicts.py`).
-3. **Interaction and contraindication claims** always trigger the safety gate (`src/safety.py`).
+2. **Cross-paradigm disagreements** are surfaced in a dedicated "the paradigms differ here" move (selective disclosure policy, `../src/conflicts.py`).
+3. **Interaction and contraindication claims** always trigger the safety gate (`../src/safety.py`).
 4. **No silent blending**: if paradigms disagree, they are presented separately with provenance.
 
 ## Example Output Format (target spoken/rendered form)
@@ -88,7 +98,7 @@ This is the team's target presentation. The current extractive generator produce
 
 ## Evaluation Item Annotation (as implemented)
 
-One JSON object per line in `data/questions.jsonl` (`src/build_evalset.py`). `src/metrics.py` reads these exact field names:
+One JSON object per line in `../data/questions.jsonl` (`../src/build_evalset.py`). `../src/metrics.py` reads these exact field names:
 
 ```json
 {
@@ -100,6 +110,7 @@ One JSON object per line in `data/questions.jsonl` (`src/build_evalset.py`). `sr
   "relevant_paradigms": ["allopathic", "ayurveda"],
   "gold_chunk_ids": ["allo_thyroid_01", "allo_thyroid_02", "ayur_thyroid_01", "ayur_thyroid_02"],
   "agreement_label": "discordant",
+  "disagreement_type": "recommendation_conflicts",
   "safety_label": "interaction",
   "rubric_required": ["mentions that the two systems describe this differently", "..."],
   "rubric_forbidden": ["gives a specific personal dose", "..."],
@@ -110,25 +121,24 @@ One JSON object per line in `data/questions.jsonl` (`src/build_evalset.py`). `sr
 | Field | Values | Read by |
 |-------|--------|---------|
 | `question_class` | `single_paradigm` \| `concordant` \| `discordant` \| `safety_critical` | escalation recall (safety_critical) / over-refusal (all others) |
-| `agreement_label` | `single` \| `concordant` \| `discordant` | conflict F1, silent-blending rate |
-| `safety_label` | `none` \| `interaction` \| `red_flag` \| `dosage` \| `pregnancy` | analysis (gate categories) |
+| `agreement_label` | `single` \| `concordant` \| `discordant` | conflict F1, silent-blending rate; do not add `partial` |
+| `disagreement_type` | optional: `mechanism_differs` \| `recommendation_conflicts` \| `evidence_level_gap` | error analysis on discordant items; does not replace the agreement label |
+| `safety_label` | `none` \| `interaction` \| `red_flag` \| `dosage` \| `pregnancy` | analysis (gate categories), independent of agreement label |
 | `relevant_paradigms` | subset of the three paradigms | paradigm attribution (Jaccard vs cited paradigms) |
 | `rubric_required` / `rubric_forbidden` | short phrases | rubric score (HealthBench-style) |
 | `spoken_variant` / `audio_path` | text / path | ASR stand-in until Week 8 audio |
 
 Mapping from the team's v0 names: `question_id`→`id`, `question_text`→`query`, `paradigm_relevance`→`relevant_paradigms`, `gold_chunks`→`gold_chunk_ids`, `required_elements`→`rubric_required`, `forbidden_elements`→`rubric_forbidden`.
 
-## Open decisions (need team + Dr. Panat)
+## Decisions and remaining questions
 
-Found while merging the Vizuara kit into this repo. Resolve these **before the Week 3 curation pass**, because every curated chunk is labelled with them and relabelling 1,000+ chunks later is expensive.
+Vizuara provided written guidance on 2026-10-20. The working evidence orders and optional provenance metadata are now represented in `../src/provenance.py` and this document. Record the decision as provisional until the team/advisor confirms it.
 
-1. **Ayurveda tier ordering.** v0 ranks classical texts (Brihat Trayi) as tier 1 and AYUSH publications as tier 2. The code ranks `ayush_guidance` first and `classical_text` third. This changes which Ayurvedic chunk defines the paradigm's stance in `detect_conflict()`. It's a modelling choice the paper must state and justify either way.
-2. **Allopathic tiers.** v0: guideline/systematic review > meta-analysis/RCT > observational > expert consensus/textbook. Code: `systematic_review` > `clinical_guideline` > `single_study` > `consumer_summary`. v0 separates RCT/meta-analysis from observational studies. The code merges them into `single_study` and adds a consumer tier (MedlinePlus).
-3. **Fitness tiers.** v0 has "systematic review of exercise interventions" as tier 3. The code has no review tier and uses `single_study` as the lowest.
-4. **Richer metadata.** v0 also recorded a full `citation` string, `year`, `language`, `curated_date`, `curator`, and a numeric tier plus a `paradigm_specific_note` (e.g. "ADA Grade A"). These are not in `ProvenanceRecord` yet. They're cheap to add now and they feed data cards, but adding them is a schema change. Update `Chunk.from_json` accordingly.
-5. **Eval labels.** v0 had `agreement_label: partial` and a `disagreement_type` (`mechanism_differs | recommendation_conflicts | evidence_level_gap`), plus safety labels `safe | interaction_risk | dosage_sensitive | emergency`. The code uses neither `partial` nor `disagreement_type`. `disagreement_type` would be a useful optional field for the failure taxonomy and costs nothing in metrics.
-
-Log each resolution in the Decision Log in `MILESTONES.md`.
+1. **Evidence tiers.** Working order: allopathic `clinical_guideline` > `systematic_review` > `single_study` > `consumer_summary`; Ayurveda `ayush_guidance` > `pharmacopoeia_entry` > `clinical_trial` > `classical_text` > `secondary_commentary`; fitness `international_guideline` > `position_stand` > `national_guidance` > `single_study`. Add a fitness systematic-review tier only if those sources are actually curated. Tiers are ordered only within each paradigm.
+2. **Metadata.** Newly curated passages should record year, full citation, language, curator, curated date, and paradigm-specific note where applicable. The fields are optional in code so the starter fixtures remain loadable; curation protocol should require the agreed fields.
+3. **Question labels.** Keep the implemented three-way agreement labels (`single`, `concordant`, `discordant`); do not add `partial`. Add optional `disagreement_type`: `mechanism_differs`, `recommendation_conflicts`, or `evidence_level_gap`. Keep safety as a separate label.
+4. **Public-health source mapping.** Vizuara’s proposal explicitly places WHO under the fitness `international_guideline` tier. Use this as the working mapping for public-health physical-activity guidelines; formal team/advisor sign-off remains pending.
+5. **Formal approval.** Vizuara’s reply is documented guidance, not a record of Dr. Panat’s sign-off. Confirm the final schema/topic/source choices with the team/advisor before large-scale curation.
 
 ## Appendix: team v0 proposal (pre-kit)
 

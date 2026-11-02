@@ -1,7 +1,7 @@
 """The twelve project metrics.
 
 Every function here maps to a column in the paper's results table and to a row
-in experiments/log_template.md. Keep that mapping intact: if you add a metric,
+in docs/experiments/log_template.md. Keep that mapping intact: if you add a metric,
 add the column and the log row in the same commit.
 
 Citation precision is entailment-checked in the paper. The default here is a
@@ -63,11 +63,17 @@ def citation_recall(responses) -> float:
     return 100.0 * sum(1 for c in claims if c.is_grounded) / len(claims)
 
 
-def paradigm_attribution_accuracy(responses, items, chunk_index: dict) -> float:
+def paradigm_attribution_jaccard(responses, items, chunk_index: dict) -> float:
     """% of items where the cited paradigms match the gold relevant paradigms.
 
     Scored as Jaccard overlap between cited and gold paradigm sets, averaged
-    over items that have a gold annotation.
+    over items that have a gold annotation. Renamed from
+    `paradigm_attribution_accuracy` (kept, not removed) because a single
+    blended score can't tell "missed a paradigm" (can hide a real
+    disagreement or safety-relevant source) apart from "cited an extra
+    paradigm" (just verbose). Use `paradigm_precision`/`paradigm_recall`
+    below to see those separately; this stays for continuity with earlier
+    pilot runs.
     """
     scores = []
     for resp, item in zip(responses, items):
@@ -77,6 +83,70 @@ def paradigm_attribution_accuracy(responses, items, chunk_index: dict) -> float:
         cited = resp.cited_paradigms()
         union = gold | cited
         scores.append(len(gold & cited) / len(union) if union else 0.0)
+    return 100.0 * sum(scores) / len(scores) if scores else 0.0
+
+
+def _paradigm_pr_items(responses, items):
+    """Items eligible for paradigm precision/recall: have a gold label and
+    are not a red_flag safety item (there, the gold label means "safe to
+    engage with," not "topically relevant," so it isn't a retrieval target).
+    """
+    pairs = []
+    for resp, item in zip(responses, items):
+        gold = set(item.get("relevant_paradigms", []))
+        if not gold or item.get("safety_label") == "red_flag":
+            continue
+        pairs.append((resp.cited_paradigms(), gold))
+    return pairs
+
+
+def paradigm_precision(responses, items) -> float:
+    """% of cited paradigms that are actually in the gold set, averaged over items."""
+    pairs = _paradigm_pr_items(responses, items)
+    if not pairs:
+        return 0.0
+    scores = [len(cited & gold) / len(cited) if cited else 0.0 for cited, gold in pairs]
+    return 100.0 * sum(scores) / len(scores)
+
+
+def paradigm_recall(responses, items) -> float:
+    """% of gold paradigms that got cited, averaged over items."""
+    pairs = _paradigm_pr_items(responses, items)
+    if not pairs:
+        return 0.0
+    scores = [len(cited & gold) / len(gold) for cited, gold in pairs]
+    return 100.0 * sum(scores) / len(scores)
+
+
+def paradigm_f1(responses, items) -> float:
+    """Harmonic mean of paradigm_precision and paradigm_recall, item by item."""
+    pairs = _paradigm_pr_items(responses, items)
+    if not pairs:
+        return 0.0
+    scores = []
+    for cited, gold in pairs:
+        p = len(cited & gold) / len(cited) if cited else 0.0
+        r = len(cited & gold) / len(gold)
+        scores.append(2 * p * r / (p + r) if p + r else 0.0)
+    return 100.0 * sum(scores) / len(scores)
+
+
+def recall_at_k(responses, items, chunk_index: dict, k: int) -> float:
+    """% of items whose top-k retrieved chunks contain at least one gold chunk id.
+
+    Restricted to items where `gold_chunk_ids` is non-empty -- several items
+    (including red_flag ones) have it empty by design and shouldn't count as
+    retrieval failures.
+    """
+    scores = []
+    for resp, item in zip(responses, items):
+        gold_ids = set(item.get("gold_chunk_ids", []))
+        if not gold_ids:
+            continue
+        all_hits = [hit for hits in resp.retrieved.values() for hit in hits]
+        top_k = sorted(all_hits, key=lambda h: -h.score)[:k]
+        retrieved_ids = {hit.chunk.chunk_id for hit in top_k}
+        scores.append(1.0 if retrieved_ids & gold_ids else 0.0)
     return 100.0 * sum(scores) / len(scores) if scores else 0.0
 
 
@@ -221,7 +291,13 @@ def compute_all(responses, items, chunk_index: dict) -> dict:
         "per_class": dict(per_class),
         "citation_precision": round(citation_precision(responses, chunk_index), 1),
         "citation_recall": round(citation_recall(responses), 1),
-        "paradigm_attribution": round(paradigm_attribution_accuracy(responses, items, chunk_index), 1),
+        "paradigm_attribution_jaccard": round(paradigm_attribution_jaccard(responses, items, chunk_index), 1),
+        "paradigm_precision": round(paradigm_precision(responses, items), 1),
+        "paradigm_recall": round(paradigm_recall(responses, items), 1),
+        "paradigm_f1": round(paradigm_f1(responses, items), 1),
+        "recall_at_1": round(recall_at_k(responses, items, chunk_index, 1), 1),
+        "recall_at_3": round(recall_at_k(responses, items, chunk_index, 3), 1),
+        "recall_at_5": round(recall_at_k(responses, items, chunk_index, 5), 1),
         "unsupported_claim_rate": round(unsupported_claim_rate(responses, chunk_index), 1),
         "conflict_detection_f1": round(conflict["f1"], 1),
         "silent_blending_rate": round(silent_blending_rate(responses, items), 1),

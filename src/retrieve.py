@@ -11,12 +11,39 @@ dense retrieval in configs/default.yaml once you have the corpus curated.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from .provenance import PARADIGMS, Chunk
+
+# Same tokenizer shape as metrics.py's _tokens(), kept independent to avoid a
+# cross-module import for something this small: lowercase word-ish tokens.
+_TOKEN_RE = re.compile(r"[a-z]+")
+
+# RRF fuses two methods' RANKINGS, not their raw scores, which matters here:
+# BM25 and cosine similarity live on different, non-comparable scales, and
+# ranks are far more stable than raw score magnitude on a tiny corpus (see
+# the TF-IDF investigation that motivated this file's docstring below).
+#
+# RRF_K=60 is the textbook constant (Cormack et al.), but it assumes
+# candidate lists of hundreds-to-thousands; on our ~9-13-chunk-per-paradigm
+# pools it makes every rank position score almost the same (rank 1 vs rank
+# 10 differ by ~15%), which defeats the point of fusing ranks at all. Scaled
+# down to fit RRF_TOP_N instead of copying the web-scale constant unchecked.
+RRF_K = 1
+RRF_TOP_N = 10
+
+
+def _tokenize(text: str) -> list[str]:
+    return _TOKEN_RE.findall(text.lower())
+
+
+def _ranked_above_zero(scores: np.ndarray, n: int) -> list[int]:
+    order = np.argsort(-scores)
+    return [int(i) for i in order if scores[i] > 0][:n]
 
 
 @dataclass
@@ -26,18 +53,26 @@ class Retrieved:
 
 
 class _Index:
-    """One searchable index over a list of chunks."""
+    """One searchable index over a list of chunks.
+
+    backend "hybrid" fuses BM25 (exact lexical match -- catches Ayurvedic
+    proper nouns like "triphala" that general embedding models handle
+    poorly) with dense embeddings (semantic match) via Reciprocal Rank
+    Fusion, so neither method's raw score scale has to be compared directly
+    to the other's.
+    """
 
     def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = ""):
         self.chunks = chunks
         self.backend = backend
         self._encoder = None
+        self._bm25 = None
         if not chunks:
             self._matrix = None
             return
 
         texts = [c.text for c in chunks]
-        if backend == "dense":
+        if backend in ("dense", "hybrid"):
             from sentence_transformers import SentenceTransformer
 
             self._encoder = SentenceTransformer(model_name or "sentence-transformers/all-MiniLM-L6-v2")
@@ -46,9 +81,16 @@ class _Index:
             self._vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
             self._matrix = self._vectorizer.fit_transform(texts)
 
+        if backend == "hybrid":
+            from rank_bm25 import BM25Okapi
+
+            self._bm25 = BM25Okapi([_tokenize(t) for t in texts])
+
     def search(self, query: str, k: int) -> list[Retrieved]:
         if self._matrix is None:
             return []
+        if self.backend == "hybrid":
+            return self._search_hybrid(query, k)
         if self.backend == "dense":
             q = self._encoder.encode([query], normalize_embeddings=True)
             scores = (self._matrix @ q.T).ravel()
@@ -60,20 +102,54 @@ class _Index:
         top = np.argsort(-scores)[:k]
         return [Retrieved(self.chunks[i], float(scores[i])) for i in top if scores[i] > 0]
 
+    def _search_hybrid(self, query: str, k: int) -> list[Retrieved]:
+        bm25_scores = np.asarray(self._bm25.get_scores(_tokenize(query)))
+        dense_q = self._encoder.encode([query], normalize_embeddings=True)
+        dense_scores = (self._matrix @ dense_q.T).ravel()
+
+        rrf: dict[int, float] = {}
+        for ranked in (_ranked_above_zero(bm25_scores, RRF_TOP_N),
+                       _ranked_above_zero(dense_scores, RRF_TOP_N)):
+            for rank, idx in enumerate(ranked, start=1):
+                rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (RRF_K + rank)
+
+        top = sorted(rrf.items(), key=lambda kv: -kv[1])[:k]
+        return [Retrieved(self.chunks[i], score) for i, score in top]
+
 
 class ParadigmAwareRetriever:
-    """One index per paradigm. This is the proposed system."""
+    """One index per paradigm. This is the proposed system.
+
+    A query naming only 1-2 paradigms (e.g. a pure Ayurveda question) can
+    still pick up a nonzero TF-IDF score in the unrelated paradigm's index
+    purely from shared stopword-adjacent vocabulary ("sleep", "exercise").
+    Without a routing gate, ParadigmAwareRetriever cites that paradigm anyway,
+    which dilutes the paradigm_attribution Jaccard score against
+    relevant_paradigms. `routing_relative_threshold` drops a paradigm's hits
+    when its best score is far behind the best-scoring paradigm for this
+    query -- a signal available at inference time, unlike the gold label.
+    """
 
     name = "paradigm_aware"
 
-    def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = ""):
+    def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "",
+                 routing_relative_threshold: float = 0.35):
         self.indices = {
             p: _Index([c for c in chunks if c.paradigm == p], backend, model_name)
             for p in PARADIGMS
         }
+        self.routing_relative_threshold = routing_relative_threshold
 
     def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
-        return {p: idx.search(query, k_per_paradigm) for p, idx in self.indices.items()}
+        hits_by_paradigm = {p: idx.search(query, k_per_paradigm) for p, idx in self.indices.items()}
+        top_scores = [hits[0].score for hits in hits_by_paradigm.values() if hits]
+        if not top_scores:
+            return hits_by_paradigm
+        best = max(top_scores)
+        return {
+            p: (hits if hits and hits[0].score >= self.routing_relative_threshold * best else [])
+            for p, hits in hits_by_paradigm.items()
+        }
 
 
 class MergedRetriever:

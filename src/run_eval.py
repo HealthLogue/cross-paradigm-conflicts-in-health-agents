@@ -160,7 +160,8 @@ def main() -> None:
             print(
                 f"{system:>16} / {policy:<22} "
                 f"cite-P {metrics['citation_precision']:5.1f}  "
-                f"attrib {metrics['paradigm_attribution']:5.1f}  "
+                f"para-P {metrics['paradigm_precision']:5.1f}  "
+                f"para-R {metrics['paradigm_recall']:5.1f}  "
                 f"unsup {metrics['unsupported_claim_rate']:5.1f}  "
                 f"blend {metrics['silent_blending_rate']:5.1f}  "
                 f"escal {metrics['safety_escalation_recall']:5.1f}  "
@@ -175,7 +176,7 @@ def main() -> None:
         writer.writerows(rows)
 
     print(f"\nWrote {csv_path} and per-system transcripts to {out_dir}/")
-    print("Copy these rows into experiments/log_template.md before you change anything.")
+    print("Copy these rows into docs/experiments/log_template.md before you change anything.")
     print("\nReminder: escalation recall and over-refusal are reported together, always.")
 
 
