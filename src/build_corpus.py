@@ -50,13 +50,8 @@ SEED = [
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     # allo_sleep_01 moved to corpus/allopathic/ with a real citation
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
-    ("allo_backpain_01", "allopathic", "back_pain",
-     "For acute non-specific low back pain, staying active is advised over bed rest. "
-     "Red flags including unexplained weight loss, fever, or bladder dysfunction require "
-     "prompt medical assessment.",
-     "who_back_pain", "Assessment", "https://www.who.int/news-room/fact-sheets/detail/low-back-pain",
-     "clinical_guideline", "clinical_guideline", "contraindication"),
-
+    # allo_backpain_01 moved to corpus/allopathic/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     # --- ayurveda -------------------------------------------------------
     # ayur_thyroid_01 and ayur_thyroid_02 moved to corpus/ayurveda/ with
     # real citations (Phase 5 corpus scaling, 2026-11-02) -- same chunk_ids
@@ -83,11 +78,8 @@ SEED = [
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     # fit_sleep_01 moved to corpus/fitness/ with a real citation
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
-    ("fit_backpain_01", "fitness", "back_pain",
-     "Progressive resistance and motor-control exercise reduce recurrence of non-specific "
-     "low back pain. Programmes should start below current capacity and progress gradually.",
-     "acsm_low_back", "Exercise prescription", "https://www.acsm.org/education-resources/trending-topics-resources",
-     "professional_body_guidance", "position_stand", "recommendation"),
+    # fit_backpain_01 moved to corpus/fitness/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     ("fit_stress_01", "fitness", "stress_anxiety",
      "Aerobic exercise produces a small to moderate reduction in anxiety symptoms. Benefit "
      "is observed across a range of intensities, so adherence matters more than intensity.",
