@@ -149,6 +149,41 @@ never reuse an absolute floor across backends.
 
 ---
 
+## Table 1d: drug/herb keyword gate (Phase 4d)
+
+`PARADIGM_KEYWORDS` in `src/retrieve.py`: if the (post-ASR-repair) query
+names a specific drug/herb (ashwagandha, triphala, guggul, levothyroxine,
+metformin, statin, ...), that paradigm's retrieved hits bypass the Phase 4c
+threshold entirely — can't manufacture a citation that retrieval never
+returned, only stops the gate from discarding a real one. Lives in
+`retrieve.py`, not `safety.py`'s similar-looking lists, since this is a
+routing decision not an escalation decision (`.spec-dev/spec.md` Decision
+5). Triggers on 8 of 16 pilot items (after ASR repair turns "ashwa gandha"
+into "ashwagandha" etc. — tested against raw, pre-repair spoken_variant
+text first and got zero matches on q001, which was a reminder to test
+through the real pipeline, not a shortcut).
+
+16-item pilot, hybrid backend, Phase 4c's threshold (0.70/0.8333) +
+keyword gate on:
+
+| | Phase 4c (threshold only) | Phase 4d (+ keyword gate) |
+|---|---|---|
+| paradigm_precision | 80.0 | **82.2** |
+| paradigm_recall | 82.2 | **88.9** |
+| silent_blending_rate ↓ | 50.0 | **37.5** |
+| conflict_detection_f1 | 53.3 | **62.5** |
+
+All four moved in the right direction together — the keyword gate recovered
+recall the strict score-based threshold had cost on drug/herb-named
+questions (q001, q003, q007, q009, q010, q011, q013, q015), and that
+recovered recall partially re-opened disclosure opportunities, clawing back
+part of the silent-blending regression flagged as open in Table 1c (37.5,
+down from 50.0, though still above the 12.5 the degenerate old rule hit —
+not a full resolution of that tension, a genuine partial one, via a
+principled signal rather than a loose score threshold).
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

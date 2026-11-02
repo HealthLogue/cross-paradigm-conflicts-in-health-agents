@@ -117,6 +117,26 @@ class _Index:
         return [Retrieved(self.chunks[i], score) for i, score in top]
 
 
+# A query naming a specific drug or herb is a strong, direct signal for
+# which paradigm is involved -- independent of (and more reliable than) the
+# retrieval score. Lives here, not in safety.py: this decides WHICH
+# PARADIGM'S EVIDENCE TO TRUST, a routing decision, while safety.py's
+# similar-looking lists decide escalation behavior -- different purpose,
+# kept apart deliberately (.spec-dev/spec.md Decision 5). Can only keep
+# hits that already came back from retrieval; a keyword match on a paradigm
+# whose index returned nothing doesn't manufacture a citation.
+PARADIGM_KEYWORDS: dict[str, list[str]] = {
+    "ayurveda": ["ashwagandha", "guggul", "triphala", "brahmi", "arjuna",
+                 "shatavari", "chyawanprash", "sarpagandha"],
+    "allopathic": ["levothyroxine", "metformin", "warfarin", "statin", "insulin"],
+}
+
+
+def _keyword_forced_paradigms(query: str) -> set[str]:
+    q = query.lower()
+    return {p for p, terms in PARADIGM_KEYWORDS.items() if any(t in q for t in terms)}
+
+
 class ParadigmAwareRetriever:
     """One index per paradigm. This is the proposed system.
 
@@ -135,6 +155,10 @@ class ParadigmAwareRetriever:
     sneaking in just because every paradigm's score is weak (see
     .spec-dev/spec.md Decision 4). Both values are swept on the dev split,
     not hand-picked -- see scripts/sweep_routing.py.
+
+    A paradigm named directly by a PARADIGM_KEYWORDS term bypasses the gate
+    (keeps whatever that paradigm's index already returned, even if its
+    score would otherwise fail the threshold) -- see Decision 5.
     """
 
     name = "paradigm_aware"
@@ -150,15 +174,17 @@ class ParadigmAwareRetriever:
 
     def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
         hits_by_paradigm = {p: idx.search(query, k_per_paradigm) for p, idx in self.indices.items()}
+        forced = _keyword_forced_paradigms(query)
         top_scores = [hits[0].score for hits in hits_by_paradigm.values() if hits]
         if not top_scores:
             return hits_by_paradigm
         best = max(top_scores)
         return {
-            p: (hits if hits
-                and hits[0].score >= self.absolute_min
-                and hits[0].score >= self.relative_pct * best
-                else [])
+            p: (hits if hits and (
+                p in forced
+                or (hits[0].score >= self.absolute_min
+                    and hits[0].score >= self.relative_pct * best)
+            ) else [])
             for p, hits in hits_by_paradigm.items()
         }
 

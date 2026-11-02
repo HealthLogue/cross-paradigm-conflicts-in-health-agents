@@ -85,15 +85,28 @@ specifically when the query looks discordant-shaped). See
 `docs/experiments/log_template.md` Table 1c for the full writeup —
 this is flagged explicitly for rebuttal-period reference.
 
-## Phase 4d: Keyword gate
-- [ ] Add `PARADIGM_KEYWORDS: dict[str, list[str]]` to `src/retrieve.py`
+## Phase 4d: Keyword gate. DONE
+- [✓] Add `PARADIGM_KEYWORDS: dict[str, list[str]]` to `src/retrieve.py`
       (separate from `safety.py`'s lists — spec.md Decision 5).
-- [ ] Wire it into `ParadigmAwareRetriever.retrieve()`: a paradigm matched by
+- [✓] Wire it into `ParadigmAwareRetriever.retrieve()`: a paradigm matched by
       keyword bypasses the Phase 4c threshold for that paradigm only (can't
       force hits that don't exist — see spec.md edge cases).
-- [ ] Re-run the pilot, confirm items like q001 (ashwagandha + thyroid
+- [✓] Re-run the pilot, confirm items like q001 (ashwagandha + thyroid
       medicine) keep both paradigms even if the threshold alone would have
-      dropped one.
+      dropped one. **Caught a test mistake before trusting the result:**
+      checked the keyword match against raw `spoken_variant` text first and
+      got zero hits on q001 ("ashwa gandha", split by ASR) — the real
+      pipeline runs ASR lexicon repair before retrieval, so re-tested
+      against the post-repair transcript and got the expected match.
+      Triggered on 8/16 pilot items.
+
+**Result on the pilot (hybrid backend, Phase 4c threshold + keyword gate):**
+precision 80.0→82.2, recall 82.2→88.9, silent_blending_rate 50.0→37.5,
+conflict_detection_f1 53.3→62.5 — all four moved the right direction
+together. Partially claws back the silent-blending regression flagged as
+open in Phase 4c (still above the 12.5 the degenerate old rule hit, but via
+a principled drug/herb-name signal, not a loose score threshold). Full
+writeup: `docs/experiments/log_template.md` Table 1d.
 
 ## Phase 4e: Recall@k table + wrap-up
 - [ ] Run `recall_at_k` (from 4a) across `tfidf`, `bm25`-only, `dense`,
