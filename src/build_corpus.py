@@ -48,11 +48,8 @@ SEED = [
     # kept for continuity with data/questions.jsonl's gold_chunk_ids.
     # allo_diabetes_01 moved to corpus/allopathic/ with a real citation
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
-    ("allo_sleep_01", "allopathic", "sleep",
-     "Cognitive behavioural therapy for insomnia is the recommended first-line treatment "
-     "for chronic insomnia, ahead of pharmacological options.",
-     "medlineplus_insomnia", "Treatment", "https://medlineplus.gov/insomnia.html",
-     "consumer_health_page", "consumer_summary", "recommendation"),
+    # allo_sleep_01 moved to corpus/allopathic/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     ("allo_backpain_01", "allopathic", "back_pain",
      "For acute non-specific low back pain, staying active is advised over bed rest. "
      "Red flags including unexplained weight loss, fever, or bladder dysfunction require "
@@ -84,11 +81,8 @@ SEED = [
     # --- fitness --------------------------------------------------------
     # fit_activity_01 moved to corpus/fitness/ with a real citation
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
-    ("fit_sleep_01", "fitness", "sleep",
-     "Regular physical activity improves sleep quality and reduces sleep onset latency. "
-     "Vigorous activity very close to bedtime may delay sleep onset in some individuals.",
-     "who_physical_activity_2020", "Sleep outcomes", "https://www.who.int/publications/i/item/9789240015128",
-     "clinical_guideline", "international_guideline", "mechanism"),
+    # fit_sleep_01 moved to corpus/fitness/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     ("fit_backpain_01", "fitness", "back_pain",
      "Progressive resistance and motor-control exercise reduce recurrence of non-specific "
      "low back pain. Programmes should start below current capacity and progress gradually.",
