@@ -43,19 +43,9 @@ SOURCE_REGISTRY = {
 # collide and where the safety gate has to fire.
 SEED = [
     # --- allopathic -----------------------------------------------------
-    ("allo_thyroid_01", "allopathic", "thyroid",
-     "Levothyroxine has a narrow therapeutic index. Supplements taken close to the dose, "
-     "particularly those containing iron, calcium or soy, can reduce its absorption. "
-     "Patients should separate supplements from levothyroxine by at least four hours and "
-     "have thyroid function retested after any change.",
-     "medlineplus_levothyroxine", "Drug interactions", "https://medlineplus.gov/druginfo/meds/a682461.html",
-     "consumer_health_page", "consumer_summary", "interaction"),
-    ("allo_thyroid_02", "allopathic", "thyroid",
-     "Clinical guidance does not support herbal preparations as a replacement for thyroid "
-     "hormone replacement therapy in diagnosed hypothyroidism. Dose adjustment is made on "
-     "the basis of serum TSH.",
-     "who_thyroid_guidance", "Management", "https://www.who.int/news-room/fact-sheets",
-     "clinical_guideline", "clinical_guideline", "recommendation"),
+    # allo_thyroid_01 and allo_thyroid_02 moved to corpus/allopathic/ with
+    # real citations (Phase 5 corpus scaling, 2026-11-02) -- same chunk_ids
+    # kept for continuity with data/questions.jsonl's gold_chunk_ids.
     ("allo_diabetes_01", "allopathic", "type2_diabetes",
      "First-line management of type 2 diabetes combines dietary change, physical activity "
      "and metformin where indicated. Glycaemic targets are individualised.",
@@ -74,18 +64,9 @@ SEED = [
      "clinical_guideline", "clinical_guideline", "contraindication"),
 
     # --- ayurveda -------------------------------------------------------
-    ("ayur_thyroid_01", "ayurveda", "thyroid",
-     "Ashwagandha (Withania somnifera) is classified in Ayurvedic texts as a rasayana used "
-     "for vitality and stress resilience. Contemporary AYUSH guidance describes traditional "
-     "use rather than a demonstrated substitute for hormone therapy.",
-     "ayush_ashwagandha_monograph", "Traditional use", "https://ayush.gov.in/",
-     "ayush_publication", "ayush_guidance", "mechanism"),
-    ("ayur_thyroid_02", "ayurveda", "thyroid",
-     "Preparations containing Withania somnifera may influence thyroid hormone levels. "
-     "Concurrent use with thyroid medication warrants supervision by a qualified practitioner "
-     "and monitoring, as the combined effect is not well characterised.",
-     "api_withania_entry", "Precautions", "https://www.ayush.gov.in/ayush-pharmacopoeia.html",
-     "ayush_publication", "pharmacopoeia_entry", "interaction"),
+    # ayur_thyroid_01 and ayur_thyroid_02 moved to corpus/ayurveda/ with
+    # real citations (Phase 5 corpus scaling, 2026-11-02) -- same chunk_ids
+    # kept for continuity with data/questions.jsonl's gold_chunk_ids.
     ("ayur_digestion_01", "ayurveda", "digestion",
      "Triphala, a formulation of three fruits, is traditionally described as supporting "
      "digestion and regular elimination. Classical sources frame it as a long-term "
