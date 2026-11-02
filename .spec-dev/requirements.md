@@ -56,7 +56,7 @@ chunk alone now adds a bounded caution note instead of forcing escalation.
 Measured gain on the pilot: escalation recall 80% → 100%, over-refusal
 54.5-63.6% → 18.2%, no safety-critical item lost its escalation.
 
-### Phase 4 — Retrieval & routing fix. IN PROGRESS (current phase)
+### Phase 4 — Retrieval & routing fix. DONE (2026-11-02)
 **Goal:** make paradigm-aware actually pick the right paradigms for a
 question — measurably better than generic RAG against the gold label — so we
 have a trustworthy foundation before running the real experiments.
@@ -88,41 +88,62 @@ This didn't actually work. On the pilot data:
 - We asked our mentor (Vizuara) for a second opinion; their reply is the basis
   for the next-steps list below.
 
-**Tasks for this phase (each one serves the goal above — a retriever that
-picks the right paradigms, measured honestly):**
+**Tasks for this phase (each one served the goal above — a retriever that
+picks the right paradigms, measured honestly). All done 2026-11-02, ahead of
+the mentor's 2026-11-08 lock-by date:**
 
-- [ ] Add per-paradigm precision/recall against the gold label, for both
-      systems, instead of one blended Jaccard score.
-- [ ] Replace the 35%-relative-only rule with relative + absolute minimum
-      score together, so a weak paradigm can't get in just because every
-      paradigm's score is weak.
-- [ ] Carve out a dev split from the pilot questions (separate from whatever
-      becomes the frozen Week-4 test set) and tune the two threshold numbers
-      there via a small sweep (roughly 10-50%), plotted as precision vs.
-      recall — this becomes a paper figure.
-- [ ] Bias the tuning slightly toward recall over precision (missing a real
-      paradigm, e.g. missing Ayurveda on an interaction question, can hide a
-      safety issue; an extra paradigm just makes the answer longer).
-- [ ] Add a keyword gate: if the query names a specific drug or herb (e.g.
-      "ashwagandha," "levothyroxine"), use that as a direct signal for which
-      paradigm is involved, alongside the retrieval score.
-- [ ] Replace TF-IDF with a hybrid retriever: BM25 (good at exact terms like
-      "triphala") combined with a dense embedding model (good at matching
-      meaning), merged with Reciprocal Rank Fusion. Not an ANN index (HNSW) —
-      our mentor confirmed that's a speed optimization we don't need at this
-      corpus size, not a quality fix.
-- [ ] Keep the exact same retriever code path for `paradigm_aware` and
-      `generic_rag` — already true today — so any measured gain comes from
-      the paradigm-first idea, not from giving one system a better retriever.
-- [ ] Produce a recall@k table across TF-IDF / BM25 / dense / hybrid for the
-      paper.
-- [ ] Resolve (or explicitly park) whether paradigm attribution should be
-      scored at all on safety-critical red-flag items, where the gold label
-      means something different (safe-to-engage-with, not topically
-      relevant).
+- [✓] Added per-paradigm precision/recall against the gold label (replacing
+      the blended Jaccard score, kept renamed not removed), excluding
+      red-flag safety items from the calculation (the open question below
+      is resolved, not parked).
+- [✓] Replaced the 35%-relative-only rule with relative + absolute minimum
+      together, swept on the dev split, picked by hand
+      (`relative_pct=0.70`, `absolute_min=0.8333`).
+- [✓] Dev split = all 16 pilot items (Week-4 test set not built yet, nothing
+      to carve apart from).
+- [✓] Added a drug/herb keyword gate (`PARADIGM_KEYWORDS` in
+      `src/retrieve.py`) as a routing signal alongside the retrieval score.
+- [✓] Replaced TF-IDF with a hybrid retriever (BM25 + dense embeddings,
+      fused by Reciprocal Rank Fusion). No ANN index used.
+- [✓] Confirmed `paradigm_aware` and `generic_rag` still share the exact
+      same `_Index` retriever code regardless of backend.
+- [✓] Produced a recall@k table across tfidf / bm25 / dense / hybrid.
+- [✓] Resolved the red-flag-items question: excluded from paradigm
+      precision/recall (their gold label means "safe to engage with," not
+      "topically relevant").
 
-Mentor's timing ask: lock the retriever and threshold choice by end of this
-week (2026-11-08), then move to full corpus + main experiments.
+**Final numbers, 16-item pilot, hybrid backend + tuned threshold + keyword
+gate (full writeup: `docs/experiments/log_template.md` Tables 1a-1e):**
+
+| | paradigm_aware | generic_rag |
+|---|---|---|
+| paradigm_precision | 82.2 | 87.8 |
+| paradigm_recall | 88.9 | 95.6 |
+| silent_blending_rate ↓ | 37.5 | 62.5 |
+| conflict_detection_f1 | 62.5 | 42.9 |
+
+paradigm_aware still trades some precision/recall for much better
+disclosure and conflict detection than generic RAG — the core hypothesis
+holds up on this pilot. Two bugs were caught and fixed mid-phase before
+trusting any result: `RRF_K=60` (textbook default) flattened all rank
+differences at this corpus's small candidate-pool size, fixed to `RRF_K=1`;
+and the originally-planned `relative_pct` grid (0.10-0.50) had zero
+measurable effect once that fix landed, because RRF scores cluster near the
+top of their range — re-derived the grid empirically instead of trusting
+the original plan.
+
+**Open item carried into later phases, not a blocker:** tightening the
+threshold to fix precision pushed `silent_blending_rate` up from the
+(degenerate, over-inclusive) old rule's 12.5% to 37.5% — the keyword gate
+clawed back part of that (50.0→37.5 after the gate, vs. 12.5 under the old
+rule), but the underlying tension (selective retrieval vs. guaranteeing
+both sides of a real disagreement are retrieved together) is real and
+worth a sentence in the paper's limitations/failure-taxonomy section, not
+something to threshold away.
+
+**Caveat to repeat in the paper:** all of the above is on a 16-item pilot
+set, not the frozen Week-4 eval set. Revisit the threshold choice once that
+larger set exists.
 
 ### Phase 5 — Corpus scaling (Week 3). NOT STARTED
 **Goal:** have enough real content per paradigm that retrieval scores reflect

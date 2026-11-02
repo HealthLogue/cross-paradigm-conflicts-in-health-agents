@@ -184,6 +184,44 @@ principled signal rather than a loose score threshold).
 
 ---
 
+## Table 1e: recall@k across backends (Phase 4e, `.spec-dev/spec.md` Decision 6)
+
+Retrieval-quality sanity check, independent of the paradigm-routing question
+above: does each backend find the right *chunks* at all, regardless of which
+paradigm they're labeled. Uses `MergedRetriever` (pooled index, no paradigm
+routing) against `gold_chunk_ids`, restricted to the 15/16 pilot items that
+have that field populated (the red_flag item, q005, has it empty by design
+— not a retrieval failure, see Table 1a).
+
+| Backend | recall@1 | recall@3 | recall@5 |
+|---|---|---|---|
+| tfidf | 60.0 | 86.7 | 93.3 |
+| bm25 (ablation reference, not shipped alone) | 73.3 | 86.7 | 93.3 |
+| dense | 73.3 | 100.0 | 100.0 |
+| **hybrid (shipped)** | **73.3** | **100.0** | **100.0** |
+
+Hybrid matches dense's ceiling (100% recall@3/@5) while keeping BM25's
+exact-match strength at k=1 (both beat plain TF-IDF 60.0→73.3) — consistent
+with the reason hybrid was chosen in the first place (Decision 3): dense
+alone misses exact Ayurvedic terms occasionally, BM25 alone has TF-IDF's
+small-corpus statistical instability; fusing them gets both ceilings
+without inheriting either one's specific weakness, at least on this table.
+
+---
+
+## Phase 4 status: DONE (2026-11-02)
+
+Shipped configuration: `retrieval.backend: hybrid`,
+`routing_relative_pct: 0.70`, `routing_absolute_min: 0.8333`, drug/herb
+keyword gate on. Final paradigm_aware numbers on the 16-item pilot:
+precision 82.2, recall 88.9, silent_blending_rate 37.5, conflict_detection_f1
+62.5 (vs. generic_rag: precision 87.8, recall 95.6, silent_blending_rate
+62.5, conflict_detection_f1 42.9). See `.spec-dev/requirements.md` Phase 4
+for the full before/after narrative and the open silent-blending-vs-
+precision tension carried forward as a discussion point, not a blocker.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

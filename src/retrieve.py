@@ -67,8 +67,9 @@ class _Index:
         self.backend = backend
         self._encoder = None
         self._bm25 = None
-        if not chunks:
-            self._matrix = None
+        self._matrix = None
+        self._empty = not chunks
+        if self._empty:
             return
 
         texts = [c.text for c in chunks]
@@ -77,21 +78,23 @@ class _Index:
 
             self._encoder = SentenceTransformer(model_name or "sentence-transformers/all-MiniLM-L6-v2")
             self._matrix = self._encoder.encode(texts, normalize_embeddings=True)
-        else:
+        elif backend != "bm25":
             self._vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
             self._matrix = self._vectorizer.fit_transform(texts)
 
-        if backend == "hybrid":
+        if backend in ("hybrid", "bm25"):
             from rank_bm25 import BM25Okapi
 
             self._bm25 = BM25Okapi([_tokenize(t) for t in texts])
 
     def search(self, query: str, k: int) -> list[Retrieved]:
-        if self._matrix is None:
+        if self._empty:
             return []
         if self.backend == "hybrid":
             return self._search_hybrid(query, k)
-        if self.backend == "dense":
+        if self.backend == "bm25":
+            scores = np.asarray(self._bm25.get_scores(_tokenize(query)))
+        elif self.backend == "dense":
             q = self._encoder.encode([query], normalize_embeddings=True)
             scores = (self._matrix @ q.T).ravel()
         else:

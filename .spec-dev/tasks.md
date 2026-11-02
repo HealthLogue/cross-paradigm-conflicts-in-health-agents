@@ -108,16 +108,24 @@ open in Phase 4c (still above the 12.5 the degenerate old rule hit, but via
 a principled drug/herb-name signal, not a loose score threshold). Full
 writeup: `docs/experiments/log_template.md` Table 1d.
 
-## Phase 4e: Recall@k table + wrap-up
-- [ ] Run `recall_at_k` (from 4a) across `tfidf`, `bm25`-only, `dense`,
-      `hybrid` backends, assemble into one small table.
-- [ ] Log the full Phase 4 run (backend = hybrid, tuned threshold, keyword
-      gate on) into `docs/experiments/log_template.md`, Table 1 row, clearly
-      marked as the pilot/dev set, not the frozen test set.
-- [ ] Update `requirements.md` Phase 4 status from "IN PROGRESS" to "DONE",
+## Phase 4e: Recall@k table + wrap-up. DONE
+- [✓] Run `recall_at_k` (from 4a) across `tfidf`, `bm25`-only, `dense`,
+      `hybrid` backends, assemble into one small table. Added a standalone
+      `backend="bm25"` option to `_Index` in `src/retrieve.py` for this (it
+      previously only existed fused inside `hybrid`).
+      Result: hybrid ties dense's ceiling (100% recall@3/@5) while keeping
+      BM25's exact-match edge at k=1 (73.3 vs tfidf's 60.0) — matches the
+      reasoning that motivated choosing hybrid in the first place (Decision
+      3). See `docs/experiments/log_template.md` Table 1e.
+- [✓] Log the full Phase 4 run (backend = hybrid, tuned threshold, keyword
+      gate on) into `docs/experiments/log_template.md`, clearly marked as
+      the pilot/dev set, not the frozen test set.
+- [✓] Update `requirements.md` Phase 4 status from "IN PROGRESS" to "DONE",
       with the final numbers and the operating point chosen.
-- [ ] Confirm nothing in Phase 4 touched or depended on a frozen test split
-      (there isn't one yet, but double-check before Phase 7 creates one).
+- [✓] Confirm nothing in Phase 4 touched or depended on a frozen test split
+      — confirmed, there isn't one yet; Phase 7 creates it later and should
+      re-check the routing threshold once it does (noted as a caveat
+      throughout, not forgotten).
 
 ## Blocked by
 - Nothing external — all tasks use the existing pilot corpus/eval set.
