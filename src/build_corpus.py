@@ -46,11 +46,8 @@ SEED = [
     # allo_thyroid_01 and allo_thyroid_02 moved to corpus/allopathic/ with
     # real citations (Phase 5 corpus scaling, 2026-11-02) -- same chunk_ids
     # kept for continuity with data/questions.jsonl's gold_chunk_ids.
-    ("allo_diabetes_01", "allopathic", "type2_diabetes",
-     "First-line management of type 2 diabetes combines dietary change, physical activity "
-     "and metformin where indicated. Glycaemic targets are individualised.",
-     "who_diabetes_factsheet", "Treatment", "https://www.who.int/news-room/fact-sheets/detail/diabetes",
-     "clinical_guideline", "clinical_guideline", "recommendation"),
+    # allo_diabetes_01 moved to corpus/allopathic/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     ("allo_sleep_01", "allopathic", "sleep",
      "Cognitive behavioural therapy for insomnia is the recommended first-line treatment "
      "for chronic insomnia, ahead of pharmacological options.",
@@ -85,12 +82,8 @@ SEED = [
      "ayush_publication", "ayush_guidance", "interaction"),
 
     # --- fitness --------------------------------------------------------
-    ("fit_activity_01", "fitness", "type2_diabetes",
-     "Adults should accumulate 150 to 300 minutes of moderate-intensity aerobic activity per "
-     "week, plus muscle-strengthening activity on two or more days, which improves glycaemic "
-     "control and cardiovascular risk.",
-     "who_physical_activity_2020", "Adults 18-64", "https://www.who.int/publications/i/item/9789240015128",
-     "clinical_guideline", "international_guideline", "recommendation"),
+    # fit_activity_01 moved to corpus/fitness/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     ("fit_sleep_01", "fitness", "sleep",
      "Regular physical activity improves sleep quality and reduces sleep onset latency. "
      "Vigorous activity very close to bedtime may delay sleep onset in some individuals.",
