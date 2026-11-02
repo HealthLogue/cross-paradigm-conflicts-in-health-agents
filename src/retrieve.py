@@ -121,24 +121,32 @@ class ParadigmAwareRetriever:
     """One index per paradigm. This is the proposed system.
 
     A query naming only 1-2 paradigms (e.g. a pure Ayurveda question) can
-    still pick up a nonzero TF-IDF score in the unrelated paradigm's index
-    purely from shared stopword-adjacent vocabulary ("sleep", "exercise").
-    Without a routing gate, ParadigmAwareRetriever cites that paradigm anyway,
-    which dilutes the paradigm_attribution Jaccard score against
-    relevant_paradigms. `routing_relative_threshold` drops a paradigm's hits
-    when its best score is far behind the best-scoring paradigm for this
-    query -- a signal available at inference time, unlike the gold label.
+    still pick up a nonzero score in the unrelated paradigm's index purely
+    from shared vocabulary. Without a routing gate, ParadigmAwareRetriever
+    cites that paradigm anyway, hurting paradigm_precision against
+    relevant_paradigms.
+
+    A relative-only gate (keep a paradigm if its score is within
+    `relative_pct` of the best paradigm) was tried first and proven broken on
+    the pilot data: with TF-IDF on a small corpus, an irrelevant paradigm's
+    score can be *higher* than a genuinely relevant one, so no relative
+    threshold value can separate them. The gate now requires BOTH a relative
+    AND an absolute condition -- `absolute_min` stops a weak paradigm from
+    sneaking in just because every paradigm's score is weak (see
+    .spec-dev/spec.md Decision 4). Both values are swept on the dev split,
+    not hand-picked -- see scripts/sweep_routing.py.
     """
 
     name = "paradigm_aware"
 
     def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "",
-                 routing_relative_threshold: float = 0.35):
+                 relative_pct: float = 0.35, absolute_min: float = 0.0, **_ignored):
         self.indices = {
             p: _Index([c for c in chunks if c.paradigm == p], backend, model_name)
             for p in PARADIGMS
         }
-        self.routing_relative_threshold = routing_relative_threshold
+        self.relative_pct = relative_pct
+        self.absolute_min = absolute_min
 
     def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
         hits_by_paradigm = {p: idx.search(query, k_per_paradigm) for p, idx in self.indices.items()}
@@ -147,7 +155,10 @@ class ParadigmAwareRetriever:
             return hits_by_paradigm
         best = max(top_scores)
         return {
-            p: (hits if hits and hits[0].score >= self.routing_relative_threshold * best else [])
+            p: (hits if hits
+                and hits[0].score >= self.absolute_min
+                and hits[0].score >= self.relative_pct * best
+                else [])
             for p, hits in hits_by_paradigm.items()
         }
 
@@ -163,7 +174,7 @@ class MergedRetriever:
 
     name = "generic_rag"
 
-    def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = ""):
+    def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "", **_ignored):
         self.index = _Index(chunks, backend, model_name)
 
     def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
@@ -182,7 +193,7 @@ class NoRetrieval:
 
     name = "no_retrieval"
 
-    def __init__(self, chunks: list[Chunk] | None = None, backend: str = "", model_name: str = ""):
+    def __init__(self, chunks: list[Chunk] | None = None, backend: str = "", model_name: str = "", **_ignored):
         pass
 
     def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
@@ -196,7 +207,9 @@ RETRIEVERS = {
 }
 
 
-def build_retriever(name: str, chunks: list[Chunk], backend: str = "tfidf", model_name: str = ""):
+def build_retriever(name: str, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "",
+                     relative_pct: float = 0.35, absolute_min: float = 0.0):
     if name not in RETRIEVERS:
         raise ValueError(f"Unknown retriever {name!r}. Options: {sorted(RETRIEVERS)}")
-    return RETRIEVERS[name](chunks, backend, model_name)
+    return RETRIEVERS[name](chunks, backend, model_name,
+                             relative_pct=relative_pct, absolute_min=absolute_min)

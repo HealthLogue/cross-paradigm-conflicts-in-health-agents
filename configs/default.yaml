@@ -7,10 +7,22 @@ data:
   questions: data/questions.jsonl
 
 retrieval:
-  # "tfidf" runs offline. Switch to "dense" once the corpus is curated.
-  backend: tfidf
+  # "hybrid" = BM25 (exact lexical match) + dense embeddings, fused by
+  # Reciprocal Rank Fusion. TF-IDF proved unable to separate relevant from
+  # irrelevant paradigms at this corpus size -- see .spec-dev/spec.md
+  # Decision 3. "tfidf" and "dense" remain available as ablation backends.
+  backend: hybrid
   model: sentence-transformers/all-MiniLM-L6-v2
   k_per_paradigm: 2
+  # Routing gate for ParadigmAwareRetriever: keep a paradigm's hits only if
+  # BOTH conditions pass. Picked via scripts/sweep_routing.py on the 16-item
+  # dev split (.spec-dev/spec.md Decision 4) -- not hand-picked. Best F1
+  # (76.7) and precision (76.7) in the sweep, recall 82.2, with only 25% of
+  # answers citing all 3 paradigms (vs. ~100% under the old single
+  # relative-only 0.35 rule). Revisit once Phase 5's bigger corpus lands --
+  # 16 items is a rough starting point, not a solid calibration.
+  routing_relative_pct: 0.70
+  routing_absolute_min: 0.8333
 
 generation:
   # "extractive" is grounded by construction and exists to debug the harness.

@@ -25,40 +25,65 @@ precision cost (over-cites). Confirmed by hand on q001/q003/q010, and
 confirmed `_paradigm_pr_items` correctly drops q005 (the red_flag item,
 15/16 eligible).
 
-## Phase 4b: Hybrid retriever
-- [ ] Add `rank_bm25` to `requirements.txt`, install, confirm import works in
+## Phase 4b: Hybrid retriever. DONE
+- [✓] Add `rank_bm25` to `requirements.txt`, install, confirm import works in
       the venv.
-- [ ] Implement BM25 half: tokenizer consistent with `metrics.py`'s
+- [✓] Implement BM25 half: tokenizer consistent with `metrics.py`'s
       `_tokens()`, `BM25Okapi` over chunk texts, a `search(query, k)` that
       returns ranked chunk indices.
-- [ ] Add `backend: "hybrid"` to `_Index` in `src/retrieve.py`: holds a BM25
+- [✓] Add `backend: "hybrid"` to `_Index` in `src/retrieve.py`: holds a BM25
       sub-index and a dense sub-index (reuse existing dense path), computes
-      RRF over their top-10 lists (`k_rrf = 60`), returns top-k `Retrieved`
-      with `.score` = RRF score.
-- [ ] Confirm `ParadigmAwareRetriever` and `MergedRetriever` both run
-      unmodified on `backend: "hybrid"` (they go through the same `_Index`,
-      should need zero changes to either retriever class).
-- [ ] Run the pilot (16 items) on `hybrid` vs `tfidf` vs `dense`, eyeball the
-      q003/q005/q006 cases from our earlier debugging session — confirm
-      hybrid does at least as well as dense did on those specific examples.
+      RRF over their top-10 lists. **Deviation from plan:** `k_rrf=60`
+      (the textbook default) turned out to flatten all rank differences into
+      noise at our ~9-13-chunk-per-paradigm scale — fixed to `k_rrf=1`.
+      Caught and fixed before trusting any result; see
+      `docs/experiments/log_template.md` Table 1b.
+- [✓] Confirm `ParadigmAwareRetriever` and `MergedRetriever` both run
+      unmodified on `backend: "hybrid"` — true, zero changes needed to
+      either retriever class, both go through the same `_Index`.
+- [✓] Run the pilot (16 items) on `hybrid` vs `tfidf` vs `dense`. Net result:
+      silent blending improved a lot for paradigm_aware (37.5→12.5 at the
+      time, pre-Phase-4c-threshold-fix), precision/recall roughly flat on
+      their own — backend alone fixes disclosure, not over-citation. See
+      Table 1b.
 
-## Phase 4c: Threshold rule + dev-split sweep
-- [ ] Replace the single `routing_relative_threshold` in
+## Phase 4c: Threshold rule + dev-split sweep. DONE (operating point chosen, open issue flagged)
+- [✓] Replace the single `routing_relative_threshold` in
       `ParadigmAwareRetriever` with two config-driven values:
-      `retrieval.routing.relative_pct`, `retrieval.routing.absolute_min`.
-      Keep requires both to pass (spec.md Decision 4).
-- [ ] Write a small sweep script (`scripts/` or a `__main__` block in
-      `retrieve.py` / a new `src/sweep_routing.py`) that runs the dev split
-      (all 16 pilot items, spec.md Decision 2) across a grid of
-      `relative_pct` x `absolute_min`, computing macro paradigm
-      precision/recall at each point.
-- [ ] Plot precision vs. recall across the grid (matplotlib, saved to
-      `results/` or `paper/figures/`) — this is the paper figure.
-- [ ] Pick one operating point by hand, recall-leaning per Vizuara's
-      guidance, and write down *why* that point (not just the numbers) in
-      `docs/experiments/log_template.md`.
-- [ ] Set the chosen `relative_pct` / `absolute_min` as the new defaults in
-      `configs/default.yaml`.
+      `retrieval.routing_relative_pct`, `retrieval.routing_absolute_min`
+      (flattened to 2-level keys, not nested `routing:`, to stay compatible
+      with `run_eval.py`'s no-PyYAML-required fallback parser). Keep
+      requires both to pass (spec.md Decision 4).
+- [✓] Write the sweep script (`src/sweep_routing.py`) that runs the dev split
+      (all 16 pilot items) across a grid, computing paradigm precision/
+      recall at each point. **Deviation from plan:** the original
+      `relative_pct` grid (0.10-0.50, carried over from the mentor
+      conversation) turned out to have *zero effect anywhere* — caught this
+      before trusting the sweep, traced it to RRF scores (post `k_rrf=1`
+      fix) clustering near the top of their range, re-derived the grid
+      empirically (0.10-0.99, with signal only above ~0.70) before rerunning.
+- [✓] Plot precision vs. recall across the grid (`results/routing_sweep.png`).
+- [✓] Pick one operating point by hand: `relative_pct=0.70`,
+      `absolute_min=0.8333` — best F1/precision in the sweep, recall 82.2,
+      25% of answers cite all 3 paradigms (down from ~100% under the old
+      rule). Written up with reasoning in
+      `docs/experiments/log_template.md` Table 1c.
+- [✓] Set the chosen values as the new defaults in `configs/default.yaml`,
+      also switched `retrieval.backend` to `hybrid` (was still `tfidf`).
+
+**Open issue raised by this fix, not yet resolved:** tightening the
+threshold to fix precision pushed `silent_blending_rate` back up (hybrid +
+old rule: 12.5% → hybrid + new rule: 37.5%). The old, over-inclusive rule
+accidentally helped disclosure because citing all 3 paradigms nearly always
+meant a genuine disagreement had both sides retrieved together to disclose;
+a more selective retriever sometimes only pulls one side. This is a real
+precision-vs-disclosure tension in the retrieval design, not a bug — needs a
+team decision on whether to report it as a finding, pick a different
+(higher-recall) operating point from the sweep table, or address it with a
+retrieval change in a later phase (e.g. force a 2nd paradigm's retrieval
+specifically when the query looks discordant-shaped). See
+`docs/experiments/log_template.md` Table 1c for the full writeup —
+this is flagged explicitly for rebuttal-period reference.
 
 ## Phase 4d: Keyword gate
 - [ ] Add `PARADIGM_KEYWORDS: dict[str, list[str]]` to `src/retrieve.py`

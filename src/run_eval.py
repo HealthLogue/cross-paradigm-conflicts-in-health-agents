@@ -72,6 +72,8 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
         model_name=config.get("retrieval", {}).get("model", ""),
+        relative_pct=float(config.get("retrieval", {}).get("routing_relative_pct", 0.35)),
+        absolute_min=float(config.get("retrieval", {}).get("routing_absolute_min", 0.0)),
     )
     agent = CrossParadigmAgent(
         retriever,

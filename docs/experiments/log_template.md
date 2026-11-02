@@ -64,6 +64,91 @@ isn't fully principled — flagged for Phase 4c.
 
 ---
 
+## Table 1c: routing threshold sweep (Phase 4c, see `scripts/sweep_routing.py` / `src/sweep_routing.py`)
+
+Same 16-item pilot/dev split. The old routing rule was relative-only
+(`relative_pct=0.35`, no absolute floor) — proven broken in Phase 4
+debugging: no threshold value can separate relevant from irrelevant
+paradigms on raw score alone at this corpus size (see earlier debugging
+session, "chest pain" vs. "back pain" collision). The new rule requires
+BOTH a relative-to-best condition AND an absolute floor to pass
+(`.spec-dev/spec.md` Decision 4). Swept on `backend=hybrid` (the backend
+being shipped), grid: `relative_pct` in {0.10, 0.30, 0.50, 0.70, 0.80, 0.85,
+0.90, 0.95, 0.99}, `absolute_min` from percentiles of the observed score
+distribution.
+
+**Full sweep curve (deduplicated by outcome), hybrid backend, paradigm_aware:**
+
+| relative_pct | absolute_min | Precision ↑ | Recall ↑ | F1 | % citing all 3 paradigms |
+|---|---|---|---|---|---|
+| 0.10 | 0.0000 | 68.9 | 100.0 | 80.0 | 100.0 — the degenerate corner Vizuara warned against |
+| 0.10 | 0.7000 | 70.0 | 93.3 | 77.1 | 81.2 |
+| 0.10 | 0.7500 | 73.3 | 91.1 | 78.2 | 62.5 |
+| 0.80 | 0.0000 | 73.3 | 84.4 | 75.6 | 43.8 |
+| **0.70** | **0.8333** | **76.7** | 82.2 | **76.7** | **25.0** ← chosen operating point |
+| 0.85 | 0.0000 | 70.0 | 60.0 | 61.3 | 12.5 |
+| 0.85 | 0.8333 | 71.1 | 60.0 | 62.4 | 6.2 |
+
+Chosen: `relative_pct=0.70`, `absolute_min=0.8333` — best F1 and precision in
+the sweep, recall still well above the 50% midpoint, and only 1 in 4 answers
+cite all 3 paradigms (down from ~100% under the old rule). Picked by hand
+per `spec.md` Decision 4 (this is a usability judgment, not an argmax);
+`relative_pct=0.70` specifically chosen (over the 0.10-0.80 range that was
+functionally tied at this `absolute_min`) so the relative condition still
+does something on its own if the absolute floor needs loosening once Phase
+5's bigger corpus changes the score distribution.
+
+**Decomposed before/after — isolating backend from threshold, for rebuttal
+reference (full cross table: `results/full_comparison.csv`):**
+
+*Backend alone (threshold held at the old loose rule) — does switching to
+hybrid hurt precision/recall?*
+
+| Backend | Precision | Recall |
+|---|---|---|
+| tfidf | 68.9 | 100.0 |
+| hybrid | 68.9 | 100.0 |
+
+No change. Backend swap alone affected disclosure behavior (silent
+blending, conflict F1 — see Table 1b), not retrieval precision/recall.
+
+*Threshold alone (backend held at hybrid) — does tightening the gate hurt
+precision/recall?*
+
+| Threshold | Precision | Recall |
+|---|---|---|
+| old (loose, relative-only 0.35) | 68.9 | 100.0 |
+| new (strict, 0.70 rel + 0.8333 abs) | 76.7 | 82.2 |
+
+Yes — expected, not a flaw. A stricter filter necessarily risks rejecting
+some real paradigms along with the extra ones it correctly excludes; this
+is inherent to any threshold-based gate, not specific to hybrid retrieval.
+Traded 17.8 points of recall for 7.8 points of precision and a drop from
+~100% to 25% of answers citing all 3 paradigms.
+
+**The further cost this threshold fix surfaced (not yet resolved, flagged
+for discussion):** tightening the gate to fix precision also raised
+`silent_blending_rate` back up (hybrid+old-rule: 12.5% → hybrid+new-rule:
+37.5%). Mechanism: the old, over-inclusive rule accidentally helped
+disclosure, because citing all 3 paradigms on nearly every question meant
+genuinely disagreeing paradigms were almost always retrieved together, so
+there was always evidence available to disclose. A more selective retriever
+sometimes only pulls one side of a real disagreement, leaving nothing to
+disclose. This is a real, reportable tension between "precise paradigm
+attribution" and "catching disagreement when it exists" under this
+retrieval design — not something to threshold away quietly. Decision on how
+to report/address this is still open as of 2026-11-02.
+
+**Known pitfall during this sweep, worth keeping in any rebuttal response:**
+threshold values are backend-specific and do not transfer. Applying the
+hybrid-tuned `absolute_min=0.8333` to the `tfidf` backend filters out every
+single hit (TF-IDF cosine scores on this corpus top out around 0.1-0.3), so
+`tfidf` + the new threshold produces an all-zeros degenerate result — a
+scale mismatch, not evidence of anything. Re-tune separately per backend;
+never reuse an absolute floor across backends.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

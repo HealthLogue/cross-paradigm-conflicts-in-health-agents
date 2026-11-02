@@ -235,15 +235,18 @@ structure" comparison still holds once we switch backends.
 ## Data Model / Schema
 
 No changes to `ProvenanceRecord` or `Chunk` (`provenance.py`). New config
-keys only, under `configs/default.yaml`:
+keys only, under `configs/default.yaml`. Flattened to two-level keys
+(`routing_relative_pct` / `routing_absolute_min`), not a nested `routing:`
+block, so the project's no-PyYAML-required fallback parser in
+`run_eval.py:load_config()` (which only handles flat + one level of
+indentation) still works without PyYAML installed:
 ```yaml
 retrieval:
   backend: hybrid        # tfidf | dense | hybrid
   model: sentence-transformers/all-MiniLM-L6-v2
   k_per_paradigm: 2
-  routing:
-    relative_pct: <picked from sweep>
-    absolute_min: <picked from sweep>
+  routing_relative_pct: <picked from sweep>
+  routing_absolute_min: <picked from sweep>
 ```
 
 ## Edge Cases and Error Handling

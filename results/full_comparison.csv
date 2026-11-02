@@ -1,0 +1,9 @@
+backend,threshold,system,precision,recall,f1,silent_blending,disclosure_burden,conflict_f1,all_three_rate
+tfidf,old (relative-only 0.35),generic_rag,82.2,94.4,85.8,75.0,0.88,33.3,43.8
+tfidf,old (relative-only 0.35),paradigm_aware,68.9,100.0,80.0,62.5,1.5,40.0,100.0
+hybrid,old (relative-only 0.35),generic_rag,82.2,95.6,86.2,62.5,1.31,42.9,43.8
+hybrid,old (relative-only 0.35),paradigm_aware,68.9,100.0,80.0,12.5,2.56,70.0,100.0
+hybrid,new (0.70 rel + 0.8333 abs),generic_rag,82.2,95.6,86.2,62.5,1.31,42.9,43.8
+hybrid,new (0.70 rel + 0.8333 abs),paradigm_aware,76.7,82.2,76.7,37.5,1.62,62.5,25.0
+tfidf,new (0.70 rel + 0.8333 abs),generic_rag,82.2,94.4,85.8,75.0,0.88,33.3,43.8
+tfidf,new (0.70 rel + 0.8333 abs),paradigm_aware,0.0,0.0,0.0,100.0,0.0,0.0,0.0
