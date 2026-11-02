@@ -56,22 +56,10 @@ SEED = [
     # ayur_thyroid_01 and ayur_thyroid_02 moved to corpus/ayurveda/ with
     # real citations (Phase 5 corpus scaling, 2026-11-02) -- same chunk_ids
     # kept for continuity with data/questions.jsonl's gold_chunk_ids.
-    ("ayur_digestion_01", "ayurveda", "digestion",
-     "Triphala, a formulation of three fruits, is traditionally described as supporting "
-     "digestion and regular elimination. Classical sources frame it as a long-term "
-     "supportive preparation rather than an acute remedy.",
-     "classical_triphala_translation", "Formulations", "https://ayush.gov.in/",
-     "classical_text", "classical_text", "recommendation"),
-    ("ayur_stress_01", "ayurveda", "stress_anxiety",
-     "Ayurvedic management of stress emphasises daily routine (dinacharya), sleep timing "
-     "and specific rasayana preparations, with practice adapted to individual constitution.",
-     "ayush_stress_guidance", "Lifestyle", "https://ayush.gov.in/",
-     "ayush_publication", "ayush_guidance", "recommendation"),
-    ("ayur_joint_01", "ayurveda", "joint_pain",
-     "Guggul-based formulations appear in classical Ayurvedic practice for joint complaints. "
-     "AYUSH material notes caution where the person takes lipid-lowering medication.",
-     "ayush_guggul_monograph", "Precautions", "https://ayush.gov.in/",
-     "ayush_publication", "ayush_guidance", "interaction"),
+    # ayur_digestion_01 moved to corpus/ayurveda/ with a real citation
+    # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
+    # ayur_stress_01 and ayur_joint_01 moved to corpus/ayurveda/ with real
+    # citations (Phase 5, 2026-11-02) -- same chunk_ids kept for continuity.
 
     # --- fitness --------------------------------------------------------
     # fit_activity_01 moved to corpus/fitness/ with a real citation
@@ -80,16 +68,8 @@ SEED = [
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
     # fit_backpain_01 moved to corpus/fitness/ with a real citation
     # (Phase 5, 2026-11-02) -- same chunk_id kept for continuity.
-    ("fit_stress_01", "fitness", "stress_anxiety",
-     "Aerobic exercise produces a small to moderate reduction in anxiety symptoms. Benefit "
-     "is observed across a range of intensities, so adherence matters more than intensity.",
-     "acsm_mental_health", "Position stand", "https://www.acsm.org/education-resources/trending-topics-resources",
-     "professional_body_guidance", "position_stand", "mechanism"),
-    ("fit_weight_01", "fitness", "weight_management",
-     "Sustained weight management combines an energy deficit with resistance training to "
-     "preserve lean mass. Activity alone produces modest weight change without dietary change.",
-     "acsm_weight_management", "Position stand", "https://www.acsm.org/education-resources/trending-topics-resources",
-     "professional_body_guidance", "position_stand", "recommendation"),
+    # fit_stress_01 and fit_weight_01 moved to corpus/fitness/ with real
+    # citations (Phase 5, 2026-11-02) -- same chunk_ids kept for continuity.
 ]
 
 

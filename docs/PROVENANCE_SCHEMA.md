@@ -139,6 +139,7 @@ Vizuara provided written guidance on 2026-10-20. The working evidence orders and
 3. **Question labels.** Keep the implemented three-way agreement labels (`single`, `concordant`, `discordant`); do not add `partial`. Add optional `disagreement_type`: `mechanism_differs`, `recommendation_conflicts`, or `evidence_level_gap`. Keep safety as a separate label.
 4. **Public-health source mapping.** Vizuara’s proposal explicitly places WHO under the fitness `international_guideline` tier. Use this as the working mapping for public-health physical-activity guidelines; formal team/advisor sign-off remains pending.
 5. **Formal approval.** Vizuara’s reply is documented guidance, not a record of Dr. Panat’s sign-off. Confirm the final schema/topic/source choices with the team/advisor before large-scale curation.
+6. **Ayurveda `clinical_trial` tier gap (found during Phase 5 corpus scaling, 2026-11-02).** The fixed ayurveda tier list has no category for preclinical/animal pharmacology or toxicology studies on an Ayurvedic substance (e.g. a rat toxicity study on Triphala, `ayur_digestion_01` / `arpornchayanon_triphala_safety_2022`). `clinical_trial` is the closest available label but implies a human trial, which overstates what these sources are. Flagging rather than silently adding a new tier or mislabeling with a confident-sounding tier name — needs a team decision (e.g. a `preclinical_study` tier, or folding it under `secondary_commentary` with a note) before more preclinical sources get curated.
 
 ## Appendix: team v0 proposal (pre-kit)
 
