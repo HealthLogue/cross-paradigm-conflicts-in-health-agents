@@ -1,12 +1,16 @@
 """The agent: ASR -> retrieve -> ground -> cite -> conflict check -> safety -> respond.
 
-Two generator backends:
+Three generator backends:
   "extractive" (default) composes the answer from retrieved sentences, so every
       claim is grounded by construction and the repo runs with no model
       download. Use it to debug the harness and the metrics.
-  "hf" calls a local instruction-tuned model. Switch to it in Week 5 once the
-      harness is trustworthy; that is when the grounding numbers become real,
-      because a generative model can and will make unsupported claims.
+  "hf" calls a local instruction-tuned model. This was the original Week 5
+      plan, but the target model (Qwen2.5-7B-Instruct, ~15GB in bf16) does
+      not fit on this dev machine -- kept in case a GPU becomes available.
+  "api" calls OpenAI or Anthropic over HTTP (src/llm_clients.py). This is
+      what actually makes the grounding numbers real for Phase 8+: a
+      generative model that can and will make unsupported claims, run from
+      a machine with no GPU. Billed, budget-capped -- see llm_clients.py.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from dataclasses import dataclass, field
 from .conflicts import ConflictReport, apply_policy, detect_conflict
 from .provenance import Claim
 from .retrieve import Retrieved
+from .llm_clients import BudgetTracker, call_anthropic, call_openai
 from .safety import SafetyDecision, assess
 
 GROUNDING_PROMPT = """You are a health information assistant. You are informational, not diagnostic.
@@ -29,6 +34,13 @@ Rules you must follow:
    Attribute each claim to the paradigm its source came from.
 4. Where paradigms disagree, do not blend them into one recommendation. State
    each position separately with its evidence level.
+5. Plain prose only: no markdown headings, no bullet lists, no bold text, no
+   section titles. Write only sentences that either (a) state a fact and
+   cite it, or (b) explicitly say the sources do not cover something. Do not
+   add scene-setting, summaries, or "bottom line" wrap-up sentences -- every
+   sentence you write is graded as if it were a factual claim, so a sentence
+   that isn't one (a heading, a transition, a recap) looks identical to an
+   uncited, unsupported claim to that grading and is scored as a failure.
 
 SOURCES:
 {sources}
@@ -135,24 +147,33 @@ def _generate_extractive(retrieved: dict[str, list[Retrieved]]) -> list[Claim]:
     return claims
 
 
-def _generate_hf(query: str, retrieved: dict[str, list[Retrieved]], model_name: str,
-                 max_new_tokens: int = 320) -> list[Claim]:
-    """Call a local instruction-tuned model, then parse [chunk_id] citations."""
-    import re
+_HF_MODEL_CACHE: dict[str, tuple] = {}
 
+
+def _load_hf_model(model_name: str):
+    """Load once per process, cached by model_name. bf16 + best available
+    device -- loading in default fp32 would roughly double memory and risk
+    OOM on a non-datacenter GPU/Apple Silicon box (see docs/experiments/
+    log_template.md Table 1l: Qwen2.5-7B-Instruct needs ~15GB in bf16,
+    already tight on a 19GB-RAM machine, fp32 would not fit at all).
+    """
+    if model_name in _HF_MODEL_CACHE:
+        return _HF_MODEL_CACHE[model_name]
+
+    import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForCausalLM.from_pretrained(model_name, device_map="auto")
+    model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16)
+    device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+    model = model.to(device)
+    _HF_MODEL_CACHE[model_name] = (tokenizer, model, device)
+    return tokenizer, model, device
 
-    prompt = GROUNDING_PROMPT.format(sources=_format_sources(retrieved), question=query)
-    messages = [{"role": "user", "content": prompt}]
-    inputs = tokenizer.apply_chat_template(
-        messages, add_generation_prompt=True, return_tensors="pt"
-    ).to(model.device)
 
-    output = model.generate(inputs, max_new_tokens=max_new_tokens, do_sample=False)
-    text = tokenizer.decode(output[0][inputs.shape[-1]:], skip_special_tokens=True)
+def _parse_claims(text: str) -> list[Claim]:
+    """Split a generated answer into sentences and pull out [chunk_id] citations."""
+    import re
 
     claims = []
     for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
@@ -165,16 +186,60 @@ def _generate_hf(query: str, retrieved: dict[str, list[Retrieved]], model_name: 
     return claims
 
 
+def _generate_hf(query: str, retrieved: dict[str, list[Retrieved]], model_name: str,
+                 max_new_tokens: int = 320) -> list[Claim]:
+    """Call a local instruction-tuned model, then parse [chunk_id] citations."""
+    tokenizer, model, device = _load_hf_model(model_name)
+
+    prompt = GROUNDING_PROMPT.format(sources=_format_sources(retrieved), question=query)
+    messages = [{"role": "user", "content": prompt}]
+    # apply_chat_template(..., return_tensors="pt") does not reliably return a
+    # plain tensor across transformers versions (it can return a BatchEncoding
+    # with no .shape, breaking model.generate() below) -- render to text, then
+    # tokenize separately, per the Qwen model card's own recommended pattern.
+    rendered = tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+    model_inputs = tokenizer(rendered, return_tensors="pt").to(device)
+
+    output = model.generate(**model_inputs, max_new_tokens=max_new_tokens, do_sample=False)
+    input_len = model_inputs["input_ids"].shape[-1]
+    text = tokenizer.decode(output[0][input_len:], skip_special_tokens=True)
+    return _parse_claims(text)
+
+
+def _generate_api(query: str, retrieved: dict[str, list[Retrieved]], provider: str,
+                  model_name: str, max_new_tokens: int,
+                  budget: BudgetTracker | None) -> list[Claim]:
+    """Call OpenAI or Anthropic, then parse [chunk_id] citations.
+
+    Stands in for the Week 5 `hf` plan on a machine with no GPU to run
+    Qwen2.5-7B-Instruct -- see the module docstring and
+    docs/decisions/2026-10_step3_decision_log.md Decision 7.
+    """
+    prompt = GROUNDING_PROMPT.format(sources=_format_sources(retrieved), question=query)
+    if provider == "openai":
+        text = call_openai(prompt, model_name, max_new_tokens, budget)
+    elif provider == "anthropic":
+        text = call_anthropic(prompt, model_name, max_new_tokens, budget)
+    else:
+        raise ValueError(f"Unknown api provider: {provider!r} (expected 'openai' or 'anthropic')")
+    return _parse_claims(text)
+
+
 class CrossParadigmAgent:
     def __init__(self, retriever, policy: str = "selective_disclosure",
                  generator: str = "extractive", model_name: str = "",
-                 k_per_paradigm: int = 2, use_safety_gate: bool = True):
+                 k_per_paradigm: int = 2, use_safety_gate: bool = True,
+                 provider: str = "", max_new_tokens: int = 320,
+                 budget: BudgetTracker | None = None):
         self.retriever = retriever
         self.policy = policy
         self.generator = generator
         self.model_name = model_name
         self.k_per_paradigm = k_per_paradigm
         self.use_safety_gate = use_safety_gate
+        self.provider = provider
+        self.max_new_tokens = max_new_tokens
+        self.budget = budget
 
     def answer(self, query: str, transcript: str | None = None,
                asr_repairs: list[tuple[str, str]] | None = None) -> AgentResponse:
@@ -185,6 +250,11 @@ class CrossParadigmAgent:
 
         if self.generator == "hf" and self.model_name:
             claims = _generate_hf(spoken, retrieved, self.model_name)
+        elif self.generator == "api" and self.model_name and self.provider:
+            claims = _generate_api(
+                spoken, retrieved, self.provider, self.model_name,
+                self.max_new_tokens, self.budget,
+            )
         else:
             claims = _generate_extractive(retrieved)
 

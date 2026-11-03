@@ -1,0 +1,47 @@
+# Phase 8+ generative eval: Anthropic backend.
+#
+# Full copy of default.yaml (this repo's configs are flat, no includes) with
+# generation.backend switched to "api". Local "hf" (Qwen2.5-7B-Instruct)
+# doesn't fit in memory on the dev machine -- this and api_openai.yaml are
+# the real Week 5/Phase 8 swap-in instead (src/llm_clients.py). Billed --
+# always pass --budget-usd to src/run_eval.py. 2026-11-03: ~$20 total across
+# OpenAI + Anthropic for this eval pass, split across the two provider runs.
+# See docs/decisions/2026-10_step3_decision_log.md Decision 7 (no
+# Qwen/third-party provider).
+
+data:
+  corpus: data/corpus.jsonl
+  questions: data/questions.jsonl
+  questions_test: data/questions_test.jsonl
+
+retrieval:
+  backend: hybrid
+  model: sentence-transformers/all-MiniLM-L6-v2
+  k_per_paradigm: 2
+  routing_relative_pct: 0.10
+  routing_absolute_min: 0.5918
+
+generation:
+  backend: api
+  provider: anthropic
+  anthropic_model: claude-haiku-4-5
+  max_new_tokens: 320
+
+conflict:
+  policy: selective_disclosure
+
+safety:
+  enabled: true
+
+asr:
+  lexicon_path: data/lexicon/ayurveda_terms.csv
+  whisper_model: small
+  use_biasing: true
+  fuzzy_cutoff: 0.86
+
+evaluation:
+  seeds: 3
+  bootstrap_samples: 2000
+
+output:
+  dir: results/api_anthropic

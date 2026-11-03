@@ -40,8 +40,15 @@ retrieval:
 
 generation:
   # "extractive" is grounded by construction and exists to debug the harness.
-  # Switch to "hf" in Week 5: that is when the grounding numbers become real,
-  # because a generative model can actually make unsupported claims.
+  # Stays the default here -- it's free and has no external dependency.
+  # "hf" was the original Week 5 plan (Qwen2.5-7B-Instruct, local) but that
+  # needs ~15GB in bf16 and doesn't fit on this dev machine -- kept in case a
+  # GPU becomes available. For the real Week 5/Phase 8 swap-in (a generative
+  # model that can actually make unsupported claims), use
+  # configs/api_anthropic.yaml or configs/api_openai.yaml instead -- those
+  # call OpenAI/Anthropic over HTTP (src/llm_clients.py) and are billed, so
+  # always pass --budget-usd to src/run_eval.py with them. See docs/decisions/
+  # 2026-10_step3_decision_log.md Decision 7 (no Qwen/third-party provider).
   backend: extractive
   model: Qwen/Qwen2.5-7B-Instruct
   max_new_tokens: 320

@@ -502,6 +502,92 @@ that run shows).
 
 ---
 
+## Table 1l: Phase 8 — `generation.backend: api` swap-in for the Week 5 `hf` plan (2026-11-03)
+
+**What changed.** The Week 5 plan was `generation.backend: hf` running
+Qwen2.5-7B-Instruct locally (`src/agent.py`'s `_load_hf_model`/`_generate_hf`,
+already written). That model needs ~15GB in bf16 and does not fit on this
+dev machine — no GPU, not enough unified memory on Apple Silicon.
+Added a new `api` backend (`src/llm_clients.py`) calling OpenAI and
+Anthropic over plain HTTP instead (stdlib `urllib`, no new dependency),
+with real usage-based cost tracking and a hard `--budget-usd` cap on
+`run_eval.py` that stops the run (keeping whatever transcripts/metrics
+already completed) rather than overspending. `hf` code is left in place
+for if a GPU becomes available later. See
+`docs/decisions/2026-10_step3_decision_log.md` Decision 7 for why no
+open-weight model is in play right now, and why a third-party endpoint
+found in an unrelated tool was explicitly rejected as a substitute.
+Configs: `configs/api_anthropic.yaml` (`claude-haiku-4-5`),
+`configs/api_openai.yaml` (`gpt-4o-mini`). `configs/default.yaml` stays on
+the free `extractive` backend so nothing spends money by accident.
+
+**Bug found and fixed before trusting any number.** First real run on the
+16-item dev set gave `unsupported_claim_rate` 48.8% (Anthropic) / 76.9%
+(OpenAI) for `paradigm_aware` — alarmingly high and inconsistent across
+providers. Root cause: `_parse_claims` (`src/agent.py`) splits the
+generated answer into sentences and scores every sentence as a `Claim`
+needing a citation. Claude and GPT-4o-mini both write long markdown
+answers (headings, bullet lists, "bottom line" summary sentences) that
+the `GROUNDING_PROMPT` never told them not to use — so a heading like
+`## Allopathic Perspective` becomes an uncited "claim" and is scored
+identically to a fabricated medical fact. Confirmed directly: 47.7%
+(Anthropic) / 70.2% (OpenAI) of all parsed claims had zero citations, and
+of the claims that *did* carry a citation, only 2.2% / 22.2% were flagged
+unsupported — and those read as legitimate paraphrases of the cited
+chunk, matching `metrics.py`'s own documented weakness that the lexical
+proxy "understate[s] support on abstractive answers," not hallucination.
+Fix: added a rule to `GROUNDING_PROMPT` forbidding markdown
+headings/bullets/bold and scene-setting/summary sentences, requiring
+every sentence to either cite a fact or explicitly say the sources don't
+cover it. After the fix: uncited-claim rate dropped to 32.1% (Anthropic)
+/ 32.8% (OpenAI) and `unsupported_claim_rate` dropped to 35.8% / 36.2% —
+now close across both model families instead of a 48-point gap, and the
+remaining uncited sentences are mostly legitimate "sources don't cover
+this" / "consult a provider" disclaimers rather than structural noise.
+A small number of genuinely bare factual sentences remain (e.g. OpenAI's
+unsourced "Exercise can help improve sleep quality") — real candidates
+for the hallucination count now, not yet individually resolved.
+
+**Dev-set numbers after the fix** (16 items, `selective_disclosure`,
+lexical `supports_fn`, 1 seed — `evaluation.seeds: 3` is declared in
+config but `run_eval.py` does not yet loop over seeds):
+
+| Provider | System | Cite-P | Para-R | Unsup | Blend ↓ | Conflict-F1 ↑ |
+|---|---|---|---|---|---|---|
+| Anthropic (haiku-4.5) | generic_rag | 100.0 | 68.9 | 28.6 | 87.5 | 18.2 |
+| Anthropic (haiku-4.5) | paradigm_aware | 94.8 | 67.8 | 35.8 | 75.0 | 30.8 |
+| OpenAI (gpt-4o-mini) | generic_rag | 93.2 | 66.7 | 35.5 | 87.5 | 18.2 |
+| OpenAI (gpt-4o-mini) | paradigm_aware | 95.0 | 76.7 | 36.2 | 75.0 | 30.8 |
+
+`paradigm_aware` beats `generic_rag` on `silent_blending_rate` and
+`conflict_detection_f1` identically on both model families — the core
+claim replicates across generator choice, not just one model's writing
+style. Caveat worth stating plainly if this goes near a draft: this gap
+is partly expected by construction, not a surprise — `MergedRetriever`
+(`generic_rag`) ranks everything in one merged pool and "a query can come
+back entirely from one paradigm" (its own comment in `src/retrieve.py`),
+while `ParadigmAwareRetriever` explicitly queries every paradigm's index
+separately. What the dev run confirms is that the routing gate doesn't
+neutralize that advantage into nothing — not that the paradigm label
+specifically (vs. any forced-diversity retrieval) is the causal
+ingredient. No ablation yet isolates "forced diversity, no paradigm
+semantics" as a stronger baseline to rule that out.
+
+**Spend:** $0.1045 (Anthropic, 48 calls) + $0.0108 (OpenAI, 48 calls) =
+$0.1153 total against a ~$20 budget for this eval pass.
+
+**Status:** `api` backend works end-to-end on both providers, budget cap
+verified to stop gracefully on breach (tested at `--budget-usd 0.0001`).
+Still open before this is reportable: resolve the two bare-fact
+citations flagged above, build the LLM judge from Decision 8 (different
+model family than the generator, hand-validated against human labels)
+to replace the lexical `supports()`/rubric proxies, swap the conflict
+detector off lexical stance cues, and decide whether the seeds gap in
+`run_eval.py` matters before trusting variance on any number. Not run
+against the frozen 315-item test set — that's Phase 9's job.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

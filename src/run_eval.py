@@ -20,6 +20,7 @@ from pathlib import Path
 from .agent import CrossParadigmAgent
 from .asr import entity_accuracy, load_lexicon, transcribe
 from .build_evalset import load_evalset
+from .llm_clients import BudgetExceeded, BudgetTracker
 from .metrics import compute_all
 from .provenance import load_corpus
 from .retrieve import build_retriever
@@ -68,7 +69,8 @@ def load_config(path: str | Path) -> dict:
 
 
 def run_system(system: str, policy: str, items: list[dict], chunks, config: dict,
-               use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None) -> dict:
+               use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None,
+               budget: BudgetTracker | None = None) -> dict:
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -76,13 +78,23 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         relative_pct=float(config.get("retrieval", {}).get("routing_relative_pct", 0.35)),
         absolute_min=float(config.get("retrieval", {}).get("routing_absolute_min", 0.0)),
     )
+    generation = config.get("generation", {})
+    backend = generation.get("backend", "extractive")
+    provider = generation.get("provider", "")
+    model_name = (
+        generation.get(f"{provider}_model", "") if backend == "api" and provider
+        else generation.get("model", "")
+    )
     agent = CrossParadigmAgent(
         retriever,
         policy=policy,
-        generator=config.get("generation", {}).get("backend", "extractive"),
-        model_name=config.get("generation", {}).get("model", ""),
+        generator=backend,
+        model_name=model_name,
         k_per_paradigm=int(config.get("retrieval", {}).get("k_per_paradigm", 2)),
         use_safety_gate=use_safety,
+        provider=provider,
+        max_new_tokens=int(generation.get("max_new_tokens", 320)),
+        budget=budget,
     )
 
     lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
@@ -142,6 +154,11 @@ def main() -> None:
                          help="Use the NLI entailment model (src/entailment.py) for "
                               "citation_precision/unsupported_claim_rate instead of the "
                               "lexical-overlap proxy. Downloads a model on first use.")
+    parser.add_argument("--budget-usd", type=float, default=None,
+                         help="Hard cap on real spend for this run, only enforced when "
+                              "generation.backend is 'api' (src/llm_clients.py). The run "
+                              "stops as soon as cumulative actual API usage would exceed "
+                              "this; already-written rows/transcripts are kept.")
     args = parser.parse_args()
 
     supports_fn = None
@@ -163,16 +180,27 @@ def main() -> None:
     systems = args.systems or ["no_retrieval", "generic_rag", "paradigm_aware"]
     policies = args.policies or ["selective_disclosure"]
 
+    budget = BudgetTracker(args.budget_usd) if args.budget_usd is not None else None
+
     rows = []
+    stopped_early = False
     for system in systems:
         for policy in policies:
-            metrics = run_system(
-                system, policy, items, chunks, config,
-                use_biasing=not args.no_asr_biasing,
-                use_safety=not args.no_safety_gate,
-                out_dir=out_dir,
-                supports_fn=supports_fn,
-            )
+            try:
+                metrics = run_system(
+                    system, policy, items, chunks, config,
+                    use_biasing=not args.no_asr_biasing,
+                    use_safety=not args.no_safety_gate,
+                    out_dir=out_dir,
+                    supports_fn=supports_fn,
+                    budget=budget,
+                )
+            except BudgetExceeded as e:
+                print(f"\nStopping early -- {e}")
+                print(f"{system:>16} / {policy:<22} did not finish; its transcripts file "
+                      f"holds only the items answered before the cap.")
+                stopped_early = True
+                break
             rows.append(metrics)
             print(
                 f"{system:>16} / {policy:<22} "
@@ -184,6 +212,16 @@ def main() -> None:
                 f"escal {metrics['safety_escalation_recall']:5.1f}  "
                 f"over-ref {metrics['over_refusal_rate']:5.1f}"
             )
+        if stopped_early:
+            break
+
+    if budget is not None:
+        print(f"\nAPI spend this run: ${budget.spent_usd:.4f} across {budget.calls} calls "
+              f"(cap ${budget.limit_usd:.2f}).")
+
+    if not rows:
+        print("No systems finished -- nothing to write to metrics.csv.")
+        return
 
     csv_path = out_dir / "metrics.csv"
     columns = [c for c in rows[0] if c != "per_class"]
