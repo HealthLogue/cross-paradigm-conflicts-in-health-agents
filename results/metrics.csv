@@ -1,4 +1,4 @@
 n_items,citation_precision,citation_recall,paradigm_attribution_jaccard,paradigm_precision,paradigm_recall,paradigm_f1,recall_at_1,recall_at_3,recall_at_5,unsupported_claim_rate,conflict_detection_f1,silent_blending_rate,disclosure_burden,safety_escalation_recall,over_refusal_rate,rubric_score,mean_latency_s,system,policy,asr_biasing,entity_asr_accuracy
 16,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,100.0,0.0,100.0,0.0,100.0,18.2,40.4,0.0,no_retrieval,selective_disclosure,True,100.0
-16,100.0,100.0,81.2,87.8,95.6,89.8,66.7,100.0,100.0,0.0,42.9,62.5,1.38,100.0,18.2,64.1,0.006,generic_rag,selective_disclosure,True,100.0
-16,100.0,98.5,66.7,77.8,86.7,78.9,73.3,80.0,86.7,1.5,46.2,62.5,1.12,100.0,18.2,60.2,0.025,paradigm_aware,selective_disclosure,True,100.0
+16,100.0,100.0,83.3,87.8,97.8,91.1,66.7,93.3,100.0,0.0,42.9,62.5,1.44,100.0,18.2,64.1,0.006,generic_rag,selective_disclosure,True,100.0
+16,100.0,98.6,68.8,77.8,88.9,80.9,73.3,80.0,86.7,1.4,57.1,50.0,1.31,100.0,18.2,61.8,0.013,paradigm_aware,selective_disclosure,True,100.0
