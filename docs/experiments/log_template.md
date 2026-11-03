@@ -449,6 +449,59 @@ this point forward — per Phase 7's own rule and `spec.md` Decision 2.
 
 ---
 
+## Table 1k: Phase 8 — NLI entailment swap for `supports()` (2026-11-03)
+
+**What changed.** `src/metrics.py`'s lexical-overlap `supports()` proxy is
+now swappable for a real NLI model (`src/entailment.py`,
+`cross-encoder/nli-deberta-v3-base`, already available via the pinned
+`sentence-transformers` dependency — no new package). `citation_precision`,
+`unsupported_claim_rate`, and `compute_all` each take an optional
+`supports_fn`, defaulting to the lexical proxy so **no existing reported
+number changes unless `--nli` is passed to `run_eval.py`**.
+`metrics.csv` now carries an `entailment_backend` column (`lexical`/`nli`)
+on every row so this is always traceable from the CSV alone.
+
+**Bug found and fixed before trusting any number.** First `--nli` run on
+the 16-item dev set gave citation_precision 100.0→28-29% and
+unsupported_claim_rate 0.0→~71% — alarming, since generation is still
+`extractive` (grounded by construction: every claim is literally a
+sentence copied from its cited chunk, so both proxies must agree on
+every genuine citation). Investigated before accepting either number.
+Root cause: `cross-encoder/nli-deberta-v3-base` is trained on short,
+single-sentence premise/hypothesis pairs; fed a whole multi-sentence
+chunk (574-1101 chars, up to 174 tokens) as the premise, it gets
+"distracted" and predicts `neutral` even when the premise's own first
+sentence is the hypothesis verbatim. Confirmed directly: the NIDDK
+levothyroxine chunk/claim pair scored `entailment=-2.74` (neutral wins at
+3.76) as a 174-token whole-chunk premise, but `entailment=+4.42` when the
+premise was cut down to just its matching first sentence. Fix: split the
+chunk into sentences, run NLI against each, take the max (entailed if ANY
+sentence entails the claim) — the standard FactCC/SummaC-style approach
+for applying sentence-level NLI models to paragraph-level grounding
+checks. After the fix: `--nli` reproduces the lexical proxy's 100.0/0.0
+on this extractive-generation dev run, as it must.
+
+**Hand-validation (≥50 claims required by `src/metrics.py`'s own
+docstring).** 75 claim/chunk pairs checked, 0 disagreements:
+- 55 real (claim, genuinely-cited chunk) pairs sampled from the dev-set
+  transcripts (`random.seed(42)`): lexical and NLI agreed on all 55.
+  Expected and not very discriminating yet — extractive generation makes
+  every real citation a trivial positive for both proxies. This
+  comparison will actually differentiate the two methods once
+  `generation.backend` moves to `hf` (paraphrased, non-verbatim claims).
+- 20 adversarial (claim, deliberately-wrong, different-topic chunk) pairs
+  (`random.seed(7)`): both proxies correctly said "not supported" on all
+  20 — 0 false positives.
+
+**Status:** `supports_fn` plumbing is in place and validated; `--nli` is
+ready to use for Phase 9's real headline numbers. Not yet run against the
+frozen 315-item test set (that run is Phase 9's job, and per Phase 7's
+freeze rule, running it doesn't retroactively make this a "tuning" pass as
+long as nothing in this entailment code changes afterward based on what
+that run shows).
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

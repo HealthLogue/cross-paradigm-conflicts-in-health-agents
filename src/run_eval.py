@@ -7,6 +7,7 @@ transcripts plus a metrics CSV whose columns match the paper's results table.
     python -m src.run_eval --systems paradigm_aware generic_rag no_retrieval
     python -m src.run_eval --policies silent_arbitration selective_disclosure
     python -m src.run_eval --no-asr-biasing   # the ablation row
+    python -m src.run_eval --nli              # real NLI entailment instead of lexical proxy
 """
 
 from __future__ import annotations
@@ -67,7 +68,7 @@ def load_config(path: str | Path) -> dict:
 
 
 def run_system(system: str, policy: str, items: list[dict], chunks, config: dict,
-               use_biasing: bool, use_safety: bool, out_dir: Path) -> dict:
+               use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None) -> dict:
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -113,9 +114,13 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
             log.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     chunk_index = {c.chunk_id: c for c in chunks}
-    metrics = compute_all(responses, items, chunk_index)
+    if supports_fn is not None:
+        metrics = compute_all(responses, items, chunk_index, supports_fn=supports_fn)
+    else:
+        metrics = compute_all(responses, items, chunk_index)
     metrics["system"] = system
     metrics["policy"] = policy
+    metrics["entailment_backend"] = "nli" if supports_fn is not None else "lexical"
     metrics["asr_biasing"] = use_biasing
     metrics["entity_asr_accuracy"] = (
         round(100 * sum(entity_stats) / len(entity_stats), 1) if entity_stats else None
@@ -133,7 +138,16 @@ def main() -> None:
     parser.add_argument("--policies", nargs="+", default=None)
     parser.add_argument("--no-asr-biasing", action="store_true")
     parser.add_argument("--no-safety-gate", action="store_true")
+    parser.add_argument("--nli", action="store_true",
+                         help="Use the NLI entailment model (src/entailment.py) for "
+                              "citation_precision/unsupported_claim_rate instead of the "
+                              "lexical-overlap proxy. Downloads a model on first use.")
     args = parser.parse_args()
+
+    supports_fn = None
+    if args.nli:
+        from .entailment import nli_supports
+        supports_fn = nli_supports
 
     config = load_config(args.config)
     data = config.get("data", {})
@@ -157,6 +171,7 @@ def main() -> None:
                 use_biasing=not args.no_asr_biasing,
                 use_safety=not args.no_safety_gate,
                 out_dir=out_dir,
+                supports_fn=supports_fn,
             )
             rows.append(metrics)
             print(

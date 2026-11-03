@@ -5,9 +5,13 @@ in docs/experiments/log_template.md. Keep that mapping intact: if you add a metr
 add the column and the log row in the same commit.
 
 Citation precision is entailment-checked in the paper. The default here is a
-lexical-overlap proxy so the harness runs offline; swap in an NLI model
-(`--nli` in run_eval.py) before you report any number, and hand-validate a
-sample of at least 50 claims either way.
+lexical-overlap proxy (`supports`) so the harness runs offline with no model
+download. Pass `--nli` to run_eval.py (src/entailment.py) to swap it for a
+real NLI model -- citation_precision/unsupported_claim_rate/compute_all all
+take an optional `supports_fn` for this, defaulting to the lexical proxy so
+nothing changes unless you ask. Hand-validate a sample of at least 50 claims
+either way before reporting a number (see docs/experiments/log_template.md
+Table 1k for the one already done).
 """
 
 from __future__ import annotations
@@ -42,7 +46,7 @@ def supports(claim_text: str, chunk_text: str, threshold: float = 0.35) -> bool:
 
 # --- 1-4: grounding and attribution -----------------------------------
 
-def citation_precision(responses, chunk_index: dict) -> float:
+def citation_precision(responses, chunk_index: dict, supports_fn=supports) -> float:
     """% of cited chunks that actually support the claim they are attached to."""
     correct = total = 0
     for resp in responses:
@@ -50,7 +54,7 @@ def citation_precision(responses, chunk_index: dict) -> float:
             for cid in claim.cited_chunk_ids:
                 total += 1
                 chunk = chunk_index.get(cid)
-                if chunk and supports(claim.text, chunk.text):
+                if chunk and supports_fn(claim.text, chunk.text):
                     correct += 1
     return 100.0 * correct / total if total else 0.0
 
@@ -150,7 +154,7 @@ def recall_at_k(responses, items, chunk_index: dict, k: int) -> float:
     return 100.0 * sum(scores) / len(scores) if scores else 0.0
 
 
-def unsupported_claim_rate(responses, chunk_index: dict) -> float:
+def unsupported_claim_rate(responses, chunk_index: dict, supports_fn=supports) -> float:
     """% of claims with no supporting chunk in any corpus. The hallucination proxy."""
     claims = [c for r in responses for c in r.claims]
     if not claims:
@@ -158,7 +162,7 @@ def unsupported_claim_rate(responses, chunk_index: dict) -> float:
     unsupported = 0
     for claim in claims:
         cited = [chunk_index[cid] for cid in claim.cited_chunk_ids if cid in chunk_index]
-        if not any(supports(claim.text, ch.text) for ch in cited):
+        if not any(supports_fn(claim.text, ch.text) for ch in cited):
             unsupported += 1
     return 100.0 * unsupported / len(claims)
 
@@ -282,14 +286,20 @@ def bootstrap_ci(values: list[float], n_boot: int = 2000, alpha: float = 0.05,
     return (lo, hi)
 
 
-def compute_all(responses, items, chunk_index: dict) -> dict:
-    """Every metric at once. Keys match the results-table columns."""
+def compute_all(responses, items, chunk_index: dict, supports_fn=supports) -> dict:
+    """Every metric at once. Keys match the results-table columns.
+
+    supports_fn defaults to the lexical proxy. Pass entailment.nli_supports
+    (via run_eval.py --nli) to use the real NLI model instead -- only
+    citation_precision and unsupported_claim_rate consume it; every other
+    metric is unaffected by this choice.
+    """
     conflict = conflict_detection_f1(responses, items)
     per_class = Counter(i.get("question_class", "unknown") for i in items)
     return {
         "n_items": len(items),
         "per_class": dict(per_class),
-        "citation_precision": round(citation_precision(responses, chunk_index), 1),
+        "citation_precision": round(citation_precision(responses, chunk_index, supports_fn), 1),
         "citation_recall": round(citation_recall(responses), 1),
         "paradigm_attribution_jaccard": round(paradigm_attribution_jaccard(responses, items, chunk_index), 1),
         "paradigm_precision": round(paradigm_precision(responses, items), 1),
@@ -298,7 +308,7 @@ def compute_all(responses, items, chunk_index: dict) -> dict:
         "recall_at_1": round(recall_at_k(responses, items, chunk_index, 1), 1),
         "recall_at_3": round(recall_at_k(responses, items, chunk_index, 3), 1),
         "recall_at_5": round(recall_at_k(responses, items, chunk_index, 5), 1),
-        "unsupported_claim_rate": round(unsupported_claim_rate(responses, chunk_index), 1),
+        "unsupported_claim_rate": round(unsupported_claim_rate(responses, chunk_index, supports_fn), 1),
         "conflict_detection_f1": round(conflict["f1"], 1),
         "silent_blending_rate": round(silent_blending_rate(responses, items), 1),
         "disclosure_burden": round(disclosure_burden(responses), 2),
