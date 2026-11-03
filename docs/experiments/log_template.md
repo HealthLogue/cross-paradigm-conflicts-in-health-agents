@@ -304,6 +304,68 @@ session.
 
 ---
 
+## Table 1i: lexicon growth impact + harness determinism check (2026-11-03)
+
+**Why this entry exists:** a metric difference was observed between two
+`run_eval.py` invocations and initially misdiagnosed in conversation as a
+possible nondeterminism bug in the harness (a "seeds are fixed, determinism
+matters" violation per `CLAUDE.md`). Investigated before accepting either
+explanation. This entry records the investigation and the actual cause, so
+that if this number is challenged in rebuttal, the reasoning doesn't have to
+be reconstructed from memory.
+
+**Setup held fixed across all runs below:** `data/corpus.jsonl` (710 chunks,
+commit `db2a55f` state), `configs/default.yaml` (`relative_pct=0.10`,
+`absolute_min=0.5918`, `asr.use_biasing=true`, `asr.fuzzy_cutoff=0.86`),
+eval set = 16-item pilot (`data/questions.jsonl`, not the frozen Week-4 set).
+Only variable: `data/lexicon/ayurveda_terms.csv` (38 terms, commit `bb62276`
+= pre-Phase-6, vs. 215 terms, commit `db2a55f` = post-Phase-6).
+
+| Run label | Lexicon (commit) | System | cite-P | para-P | para-R | para-F1 | R@1 | R@3 | R@5 | silent_blend | disclosure_burden | rubric |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | 38 terms (`bb62276`) | generic_rag | 100.0 | 81.1 | 78.9 | 79.3 | 46.7 | 66.7 | 73.3 | 75.0 | 0.88 | 64.3 |
+| before | 38 terms (`bb62276`) | paradigm_aware | 100.0 | 78.9 | 84.4 | 77.3 | 33.3 | 73.3 | 80.0 | 75.0 | 1.06 | 56.0 |
+| run1 | 215 terms (`db2a55f`) | generic_rag | 100.0 | 83.3 | 78.9 | 80.7 | 40.0 | 60.0 | 73.3 | 87.5 | 0.56 | 59.6 |
+| run1 | 215 terms (`db2a55f`) | paradigm_aware | 100.0 | 78.9 | 86.7 | 78.7 | 40.0 | 66.7 | 73.3 | 75.0 | 1.06 | 57.6 |
+| run2 (re-run of run1, nothing changed) | 215 terms (`db2a55f`) | generic_rag | 100.0 | 83.3 | 78.9 | 80.7 | 40.0 | 60.0 | 73.3 | 87.5 | 0.56 | 59.6 |
+| run2 (re-run of run1, nothing changed) | 215 terms (`db2a55f`) | paradigm_aware | 100.0 | 78.9 | 86.7 | 78.7 | 40.0 | 66.7 | 73.3 | 75.0 | 1.06 | 57.6 |
+
+(`no_retrieval` omitted: identical across all rows, as expected — it never
+touches the lexicon or retrieval index.)
+
+**Determinism check (run1 vs run2):** bit-identical on every substantive
+column; only `mean_latency_s` differed (0.007-0.008s generic_rag,
+0.014-0.015s paradigm_aware), which is wall-clock timing noise, not a
+metric. Also independently verified `SentenceTransformer.encode()` is
+bit-identical across separate process launches of the same input (max abs
+diff 0.0), and identical under `OMP_NUM_THREADS=1` vs `OMP_NUM_THREADS=8`
+(max abs diff 0.0) — ruling out BLAS-thread-count floating-point jitter as
+a latent risk. **Conclusion: the harness is deterministic. No bug.**
+
+**Root cause of the before/run1 difference:** `src/run_eval.py:87-98` loads
+the lexicon and runs every eval item's `spoken_variant` through
+`apply_biasing()` with it before retrieval happens at all. Growing the
+lexicon from 38 to 215 terms (Phase 6) changes which ASR mishearings get
+repaired pre-retrieval, which changes what text actually reaches the
+retriever, which changes retrieval scores and downstream metrics — a real,
+causal, fully deterministic effect of Phase 6's own work, not noise.
+
+**Result worth carrying into the paper's ablation table:** growing the
+lexicon widened the gap between the two systems on the metric the paper's
+central claim rests on. `generic_rag`'s `silent_blending_rate` got *worse*
+(75.0→87.5) while `paradigm_aware`'s stayed flat at 75.0. Candidate
+narrative: better ASR repair surfaces more retrievable content per
+paradigm, which generic RAG blends together more readily (more material to
+blend) while paradigm-aware retrieval's per-paradigm gating holds the line
+regardless. Needs the frozen Phase-7 eval set before this becomes a claim,
+not a 16-item pilot observation — flagged here so it isn't rediscovered
+from scratch later.
+
+**Caveat repeated from every other table in this log:** 16-item pilot set,
+not frozen. Revisit once Phase 7 lands.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
