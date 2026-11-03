@@ -15,14 +15,20 @@ retrieval:
   model: sentence-transformers/all-MiniLM-L6-v2
   k_per_paradigm: 2
   # Routing gate for ParadigmAwareRetriever: keep a paradigm's hits only if
-  # BOTH conditions pass. Picked via scripts/sweep_routing.py on the 16-item
-  # dev split (.spec-dev/spec.md Decision 4) -- not hand-picked. Best F1
-  # (76.7) and precision (76.7) in the sweep, recall 82.2, with only 25% of
-  # answers citing all 3 paradigms (vs. ~100% under the old single
-  # relative-only 0.35 rule). Revisit once Phase 5's bigger corpus lands --
-  # 16 items is a rough starting point, not a solid calibration.
+  # BOTH conditions pass. Picked via src/sweep_routing.py on the 16-item
+  # dev split (.spec-dev/spec.md Decision 4) -- not hand-picked.
+  # Re-swept 2026-11-03 after Phase 5's corpus grew 63->156 chunks, which
+  # made the prior absolute_min=0.8333 (tuned on the smaller corpus) stale --
+  # confirmed by a real drop in paradigm_aware's recall/silent_blending
+  # before re-sweeping. This point: F1=77.8, precision=77.8, recall=83.3,
+  # 31.2% of answers cite all 3 paradigms (vs. the top-F1 point in the
+  # sweep, which had absolute_min=0.0 -- rejected because a zero floor
+  # defeats the reason the absolute condition exists at all; it only looked
+  # best because this corpus's score range happens to sit above 0.5 today).
+  # Revisit again once the corpus grows further -- 16 items is still a
+  # rough starting point, not a solid calibration.
   routing_relative_pct: 0.70
-  routing_absolute_min: 0.8333
+  routing_absolute_min: 0.6111
 
 generation:
   # "extractive" is grounded by construction and exists to debug the harness.

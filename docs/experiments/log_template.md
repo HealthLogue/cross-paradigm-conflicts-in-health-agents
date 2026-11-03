@@ -222,6 +222,35 @@ precision tension carried forward as a discussion point, not a blocker.
 
 ---
 
+## Table 1f: re-sweep after Phase 5 corpus growth (2026-11-03)
+
+After the first workflow-driven dataset batch (63 -> 156 chunks), the
+Phase 4c threshold (`relative_pct=0.70, absolute_min=0.8333`, tuned on the
+39-63 chunk corpus) went visibly stale: paradigm_aware recall dropped
+88.9 -> 71.1 and silent_blending_rate rose 50.0 -> 87.5 on the larger
+corpus, with no code changes -- confirming the staleness caveat written
+into every prior threshold-pick entry in this log.
+
+Re-ran `src/sweep_routing.py` against the 156-chunk corpus (same 16-item
+dev split). Observed score range shifted to 0.50-1.00 (was 0.61-1.00
+before). New chosen point: `relative_pct=0.70, absolute_min=0.6111`
+(F1=77.8, precision=77.8, recall=83.3, 31.2% of answers cite all 3
+paradigms) -- not the sweep's highest-F1 point (`absolute_min=0.0`,
+F1=82.4), which was rejected because a zero floor defeats the reason the
+absolute condition exists (it only looked best because this corpus's
+score range happens to sit above 0.5 today, not because it's robust).
+
+Post-re-sweep result: paradigm_aware precision 73.3, recall 85.6 (close
+to pre-growth levels), silent_blending_rate 75.0 (down from 87.5, now
+matching generic_rag's own 75.0 rather than being worse than it).
+Confirms the re-sweep is doing real work, not cosmetic.
+
+**Standing rule going forward:** every workflow dataset batch that changes
+corpus size meaningfully should be followed by a re-sweep before trusting
+any paradigm_aware number, not assumed stable.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
