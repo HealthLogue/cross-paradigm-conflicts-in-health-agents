@@ -214,12 +214,39 @@ English sentences) and found three real collisions at the default
 sweep after the fix: zero false positives on the full non-ayurveda corpus.
 Full writeup and the safety-check procedure are in `docs/LEXICON.md`.
 
-### Phase 7 — Eval set expansion + freeze (Week 4). NOT STARTED
+### Phase 7 — Eval set expansion + freeze (Week 4). DONE (2026-11-03)
 **Goal:** have a large enough, stratified, frozen question set that every
 later number we report is trustworthy and not cherry-picked.
 Grow eval set from 16 pilot items to 250-400, stratified across the 4 question
 classes, then freeze — no further edits after that point, including to
 prompts or thresholds.
+
+**Final result:** `data/questions.jsonl` (16 items) stays the permanent dev
+split per `spec.md` Decision 2. A new, independently-written file,
+`data/questions_test.jsonl` (315 items: single_paradigm=105,
+safety_critical=73, discordant=72, concordant=65), is now **FROZEN** — no
+further edits to it, to prompts, or to thresholds based on it. Built via 4
+Workflow batches (one per class), each independently adversarially verified
+against the real 710-chunk corpus, then personally validated (id
+collisions, `gold_chunk_id` existence, paradigm/topic consistency). Overall
+draft-to-kept rate 85% (369 drafted → 315 kept). Full writeup, including
+per-batch pass rates and rejection reasons, is Table 1j in
+`docs/experiments/log_template.md`.
+
+**Major finding surfaced by freezing, not chased further here:** a
+pre-freeze smoke test showed `safety_escalation_recall` dropping from 100%
+(5-item pilot) to 50.7% (73-item frozen safety_critical set). Investigated
+and attributed to two separate causes — a metric-definition issue
+(`dosage` items are correctly `escalate=False` by design, capping the
+metric below 100% regardless of system quality) and a real, newly-
+quantified gap in `src/safety.py`'s regex-based red-flag/interaction
+detector (only catches 64.8% of items that should escalate; misses
+naturally-phrased red flags and any interacting drug outside a fixed
+5-drug list). Deliberately did not patch `src/safety.py` after seeing
+this — doing so now would mean fitting the detector to the just-frozen
+test set. Logged as a failure-taxonomy finding and a concrete task for
+whenever the safety gate is upgraded past regex matching. See Table 1j for
+full detail.
 
 ### Phase 8 — Real metrics (Week 5). NOT STARTED
 **Goal:** replace proxy metrics (lexical overlap) with real ones, so

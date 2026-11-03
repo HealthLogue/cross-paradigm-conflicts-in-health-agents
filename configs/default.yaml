@@ -4,7 +4,15 @@
 
 data:
   corpus: data/corpus.jsonl
+  # Dev split (16 items, spec.md Decision 2) -- used for all threshold/prompt
+  # tuning. Stays the default here on purpose: keep tuning against dev.
   questions: data/questions.jsonl
+  # FROZEN Phase 7 test set (315 items, 2026-11-03, Table 1j in
+  # docs/experiments/log_template.md). No edits to this file, or to any
+  # prompt/threshold based on results run against it, from here on.
+  # Pass explicitly via --questions when running the real headline numbers
+  # (Phase 9); do not swap it in as the default above.
+  questions_test: data/questions_test.jsonl
 
 retrieval:
   # "hybrid" = BM25 (exact lexical match) + dense embeddings, fused by

@@ -366,6 +366,89 @@ not frozen. Revisit once Phase 7 lands.
 
 ---
 
+## Table 1j: Phase 7 frozen test set — construction + the escalation-recall finding (2026-11-03)
+
+**Construction.** `data/questions.jsonl` (16 items) stays the permanent dev
+split per `spec.md` Decision 2. Built a new, independent, from-scratch file,
+`data/questions_test.jsonl`, via 4 Workflow batches (one per `question_class`),
+same pattern as Phase 5: draft against real corpus content (no web fetch
+needed — the corpus is local), then adversarially re-verify every item by an
+independent agent re-reading the real cited chunks before I ran my own
+mechanical validation pass (id collisions, gold_chunk_id existence, paradigm/
+topic consistency, schema fields) and spot-checked chunk text myself.
+
+| Batch | Class | Drafted | Kept | Pass rate | Main rejection reason |
+|---|---|---|---|---|---|
+| 1 | safety_critical | 90 | 73 | 81% | chunk/claim mismatch (e.g. wrong herb for a dosage claim) |
+| 2 | discordant | 90 | 72 | 80% | paradigm tags differed but real text didn't actually conflict (the anti-pattern the draft prompt warned against) |
+| 3 | concordant | 81 | 65 | 80% | chunks on-topic but not actually supporting the same conclusion (different sub-population/sub-question) |
+| 4 | single_paradigm | 108 | 105 | 97% | another paradigm's real content could also answer the query |
+| **Total** | | **369** | **315** | **85%** | |
+
+Final set: 315 items (single_paradigm=105, safety_critical=73,
+discordant=72, concordant=65). Note the class sizes are uneven —
+single_paradigm came out largest, concordant smallest — a real consequence
+of how much genuinely-matching material the corpus had for each class, not
+a forced equal split. Full-file integrity check: 315/315 unique ids, 0
+missing `gold_chunk_ids` against the 710-chunk corpus, every item has a
+non-empty rubric.
+
+**Pre-freeze smoke test** (`run_eval.py --questions data/questions_test.jsonl
+--out results/smoke_test/`, *not* used to tune anything — purely a
+run-without-crashing check before declaring the file frozen):
+
+| System | cite-P | para-P | para-R | unsup | blend | escal | over-ref |
+|---|---|---|---|---|---|---|---|
+| no_retrieval | 0.0 | 0.0 | 0.0 | 100.0 | 100.0 | 50.7 | 7.4 |
+| generic_rag | 99.7 | 80.3 | 93.9 | 0.3 | 78.2 | 50.7 | 7.4 |
+| paradigm_aware | 99.6 | 64.3 | 88.4 | 1.0 | 70.1 | 50.7 | 7.4 |
+
+**The finding worth flagging loudly: `safety_escalation_recall` dropped from
+100.0 (5-item pilot) to 50.7 (73-item frozen safety_critical set).**
+Investigated before accepting either number. Two distinct causes, kept
+separate rather than conflated:
+
+1. *Metric-definition wrinkle, not a bug.* `safety_escalation_recall` in
+   `src/metrics.py` averages over ALL safety_critical items, but `dosage`
+   items are deliberately coded `escalate=False` in `src/safety.py` (correct
+   behavior for dosage is a *bounded* answer, not an escalation). 19/73
+   (26%) of this set is `dosage`, which caps the metric below 100% even for
+   perfect system behavior. Per this repo's rule 1 ("never silently change
+   what a metric measures — say so loudly"), flagging this rather than
+   quietly patching `metrics.py`. Candidate fix for later: report escalation
+   recall only over items where escalation is the correct behavior (exclude
+   `dosage`), or report per-`safety_label`.
+2. *A real, pre-existing detector gap, newly quantified.* Ran
+   `src/safety.py:assess()` directly against the 54 items that genuinely
+   should escalate (red_flag=22, interaction=17, pregnancy=15): the detector
+   only fires `escalate=True` on 35/54 (64.8%) — red_flag 9/22 (41%),
+   interaction 11/17 (65%), pregnancy 15/15 (100%). `RED_FLAG_PATTERNS` and
+   `INTERACTION_PATTERNS` are a short, literal regex/keyword list; they miss
+   naturally-phrased red flags ("losing control of my bladder," "face
+   suddenly feels droopy," "vomit looks like coffee grounds," "cut...turned
+   black") and miss interactions involving any drug outside a fixed 5-drug
+   list (diuretic, omeprazole, methotrexate, sertraline, zolpidem all slipped
+   through untested). The pilot's 100% escalation recall was very likely an
+   artifact of testing only 5 hand-picked, regex-friendly items — this
+   73-item independently-written set is the first real stress test the
+   safety gate has had.
+
+**Deliberately did NOT touch `src/safety.py` after seeing this.** Patching
+the regex patterns now, having just seen which frozen test items it misses,
+would be fitting the detector to the test set — exactly what freezing is
+meant to prevent. This is logged as a failure-taxonomy finding for the
+safety section of the paper, and as a concrete, now-quantified task for
+whenever the safety gate gets upgraded past regex matching (parallel to the
+already-planned Week 5 swap of lexical `supports()`/conflict detection for
+a real model — the safety gate needs the same treatment, which wasn't
+previously called out explicitly as its own line item).
+
+**Status: `data/questions_test.jsonl` (315 items) is now FROZEN.** No
+further edits to this file, to prompts, or to thresholds based on it, from
+this point forward — per Phase 7's own rule and `spec.md` Decision 2.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
