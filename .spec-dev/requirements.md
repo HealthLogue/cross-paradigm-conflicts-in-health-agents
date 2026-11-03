@@ -145,11 +145,48 @@ something to threshold away.
 set, not the frozen Week-4 eval set. Revisit the threshold choice once that
 larger set exists.
 
-### Phase 5 — Corpus scaling (Week 3). NOT STARTED
+### Phase 5 — Corpus scaling (Week 3). DONE (2026-11-03)
 **Goal:** have enough real content per paradigm that retrieval scores reflect
 genuine topical relevance instead of small-corpus statistical noise.
 Grow curated corpus from 35 chunks to the 200-500/paradigm target.
-`fetch_live_sources()` in `build_corpus.py` is still a placeholder.
+
+**Final result:** 710 chunks total — allopathic=288, ayurveda=210,
+fitness=212. All three paradigms clear the 200-chunk floor; allopathic and
+fitness sit comfortably mid-range, ayurveda landed at the low end of the
+200-500 target after being the laggard paradigm all session (sources got
+visibly scarcer in the last 2 batches — rejection rate climbed from ~0-5% in
+batches 5-8 to 18-42% in batches 9-10 as easy, non-duplicate, on-topic
+sources ran out).
+
+Replaced the originally-placeholder `fetch_live_sources()` approach with a
+10-batch, Workflow-orchestrated, three-stage pipeline per batch: find real
+candidate sources (CCRAS/AYUSH publications, PMC-hosted peer-reviewed
+studies) → fetch + draft chunks against a fixed evidence-tier/source-class/
+claim-type vocabulary (`src/provenance.py`) → adversarially re-verify each
+chunk by independently re-fetching its source and checking text support,
+citation accuracy, and topic/scope match. Every batch was additionally
+hand-validated (schema check, chunk_id collision check, topic-keyword +
+scope-drift sweep, manual read of flagged chunks, `audit_corpus()`, personal
+spot-check re-fetch of a sample, `run_eval.py` regression check) before
+merging — the Workflow's own "supported" verdict was never trusted blindly.
+
+Caught and fixed along the way: unconstrained evidence_level free-text
+(batch 1, fixed via JSON-schema enums from batch 2 on), chunk_id collisions
+from an ambiguous ID format (batch 3, fixed by making the batch marker
+mandatory), same-keyword-different-disease scope drift e.g. pulmonary vs.
+essential hypertension (batch 4, fixed via per-topic `TOPIC_SCOPE_NOTE` +
+explicit `topic_match` verify field), and a handful of one-off manual drops
+across batches (meta-research mistaken for a clinical claim, a case report
+mislabeled as commentary, an off-population sleep-safety source). Corpus
+growth also triggered two routing-threshold re-sweeps (Table 1f/1g in
+`docs/experiments/log_template.md`) when cumulative growth made the prior
+`relative_pct`/`absolute_min` stale; a final staleness check after batches
+8-10 (Table 1h) confirmed the current threshold is still the best available
+point, so no further config change was needed.
+
+Caveat to carry forward: this is still a 16-item pilot eval set, not the
+frozen Week-4 set (Phase 7) — re-validate retrieval/threshold conclusions
+once that larger, stratified set exists.
 
 ### Phase 6 — ASR lexicon growth (Week 3). NOT STARTED
 **Goal:** stop losing or mis-hearing Ayurvedic terms in speech input, so

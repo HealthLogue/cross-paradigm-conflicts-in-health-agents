@@ -274,6 +274,36 @@ observation, not chased further mid-overnight-run.
 
 ---
 
+## Table 1h: staleness check after Phase 5 batches 8-10, final corpus (2026-11-03)
+
+Batches 8-10 grew the corpus 596 -> 710 chunks (19% further growth since
+Table 1g's sweep at 596; batch 10 specifically targeted ayurveda only,
+197 -> 210, to clear the 200/paradigm Phase 5 floor). Checked for
+staleness before declaring Phase 5 done: `run_eval.py` on the current
+`relative_pct=0.10, absolute_min=0.5918` gives paradigm_aware
+recall=84.4, precision=78.9 (down from Table 1g's 88.9/78.9, a real but
+modest dip, consistent with the smaller 19% growth this time).
+
+Re-ran `src/sweep_routing.py` against the 710-chunk corpus to check
+whether a better point exists. It does not: every candidate in the
+sweep's top 10 (excluding the degenerate all-three-paradigms corner)
+tops out at recall=81.1 (relative_pct=0.70, absolute_min=0.0 or 0.5),
+below the 84.4 the current in-place threshold already achieves on the
+real eval harness. (The sweep's own "recall" column and `run_eval.py`'s
+`para-R` are computed on the same 16-item dev split but are not
+numerically identical measures -- this is the first time the
+difference mattered enough to flag.) **Decision: keep
+`relative_pct=0.10, absolute_min=0.5918` unchanged.** No config edit
+needed this round.
+
+Final Phase 5 corpus: 710 chunks (allopathic=288, ayurveda=210,
+fitness=212), all three paradigms above the 200-chunk floor, allopathic
+and fitness comfortably inside the 200-500 target range, ayurveda at
+the low end of it (210/500) after being the lagging paradigm all
+session.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
