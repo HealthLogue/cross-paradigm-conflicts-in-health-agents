@@ -17,18 +17,18 @@ retrieval:
   # Routing gate for ParadigmAwareRetriever: keep a paradigm's hits only if
   # BOTH conditions pass. Picked via src/sweep_routing.py on the 16-item
   # dev split (.spec-dev/spec.md Decision 4) -- not hand-picked.
-  # Re-swept 2026-11-03 after Phase 5's corpus grew 63->156 chunks, which
-  # made the prior absolute_min=0.8333 (tuned on the smaller corpus) stale --
-  # confirmed by a real drop in paradigm_aware's recall/silent_blending
-  # before re-sweeping. This point: F1=77.8, precision=77.8, recall=83.3,
-  # 31.2% of answers cite all 3 paradigms (vs. the top-F1 point in the
-  # sweep, which had absolute_min=0.0 -- rejected because a zero floor
-  # defeats the reason the absolute condition exists at all; it only looked
-  # best because this corpus's score range happens to sit above 0.5 today).
-  # Revisit again once the corpus grows further -- 16 items is still a
-  # rough starting point, not a solid calibration.
-  routing_relative_pct: 0.70
-  routing_absolute_min: 0.6111
+  # Re-swept again 2026-11-03 after Phase 5's workflow-driven batches grew
+  # the corpus 387->596 chunks (54% cumulative growth since the prior
+  # sweep at 156 chunks). Confirmed stale first: recall 87.8->81.1,
+  # silent_blending 62.5->75.0 with no code changes. This point: F1=76.2,
+  # precision=78.9, recall=78.9, 37.5% of answers cite all 3 paradigms.
+  # Note relative_pct=0.10 this time, not 0.70 -- the score distribution
+  # shifted enough that a lower relative_pct now gives the better recall
+  # at this absolute_min, reversing the prior sweep's finding. Don't
+  # assume the "right" relative_pct is stable across corpus sizes; always
+  # re-sweep both together.
+  routing_relative_pct: 0.10
+  routing_absolute_min: 0.5918
 
 generation:
   # "extractive" is grounded by construction and exists to debug the harness.

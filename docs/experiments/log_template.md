@@ -251,6 +251,29 @@ any paradigm_aware number, not assumed stable.
 
 ---
 
+## Table 1g: re-sweep after Phase 5 overnight workflow batches 2-7 (2026-11-03)
+
+After batches 2-7 grew the corpus 156 -> 596 chunks (54% cumulative growth
+since Table 1f's sweep at 156), paradigm_aware went stale again: recall
+87.8 -> 81.1, silent_blending_rate 62.5 -> 75.0, with no code changes.
+
+Re-ran `src/sweep_routing.py` against the 596-chunk corpus. New point:
+`relative_pct=0.10, absolute_min=0.5918` (F1=76.2, precision=78.9,
+recall=78.9, 37.5% of answers cite all 3 paradigms). Note: `relative_pct`
+dropped to 0.10 this time, reversing Table 1f's finding that 0.70 was
+better -- at this corpus's score distribution, a lower relative_pct now
+gives the better recall at the same `absolute_min`. **Do not assume the
+"right" relative_pct is stable across corpus sizes; the two values must
+always be re-swept together, not independently.**
+
+Post-re-sweep result: paradigm_aware recall recovered to 88.9 (was 81.1),
+precision 78.9 (down slightly from 84.4, an acceptable trade for the
+recall recovery). silent_blending_rate unchanged at 75.0 this time --
+the regression there wasn't fully threshold-driven, flagged as an open
+observation, not chased further mid-overnight-run.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
