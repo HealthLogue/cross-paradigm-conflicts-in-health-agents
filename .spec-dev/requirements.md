@@ -188,11 +188,31 @@ Caveat to carry forward: this is still a 16-item pilot eval set, not the
 frozen Week-4 set (Phase 7) — re-validate retrieval/threshold conclusions
 once that larger, stratified set exists.
 
-### Phase 6 — ASR lexicon growth (Week 3). NOT STARTED
+### Phase 6 — ASR lexicon growth (Week 3). DONE (2026-11-03), with a caveat
 **Goal:** stop losing or mis-hearing Ayurvedic terms in speech input, so
 downstream retrieval and safety checks see the right words.
 Grow `data/lexicon/ayurveda_terms.csv` from current seed size to 200-500
-terms, harvested from real pilot-transcript misrecognitions.
+terms.
+
+**Deviation from plan, flagged honestly:** the plan called for harvesting
+misrecognitions from real Whisper pilot transcripts. No such transcripts
+exist yet — Phase 10 (voice/audio) hasn't started, `data/audio/` is empty.
+Grew the lexicon instead by mining real Sanskrit/Ayurvedic terms that
+actually appear in the 210-chunk ayurveda corpus, then generating
+misrecognition variants with the same transliteration-ambiguity rules the
+original 12-term seed used. These 177 new rows are tagged
+`origin=corpus_mined_2026-11-03` in the CSV, distinct from `vizuara_kit`/
+`team` — not represented as real pilot-harvested data. **Must be
+re-validated once Phase 10 produces real transcripts.**
+
+**Final result:** 215 terms (38 → 215). Ran a false-positive safety sweep
+(`apply_biasing()` over all 500 non-ayurveda corpus chunks plus generic
+English sentences) and found three real collisions at the default
+`fuzzy_cutoff=0.86`: `google`→`guggul` (pre-existing, in the original seed),
+`media`→`meda`, `china`→`chinta`. Fixed by removing `google` from
+`guggul`'s variants and dropping the `meda`/`chinta` terms. Re-ran the
+sweep after the fix: zero false positives on the full non-ayurveda corpus.
+Full writeup and the safety-check procedure are in `docs/LEXICON.md`.
 
 ### Phase 7 — Eval set expansion + freeze (Week 4). NOT STARTED
 **Goal:** have a large enough, stratified, frozen question set that every
