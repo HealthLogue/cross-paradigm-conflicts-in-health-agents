@@ -588,6 +588,111 @@ against the frozen 315-item test set — that's Phase 9's job.
 
 ---
 
+## Table 1m: is it "paradigm" specifically, or just forced retrieval diversity? (2026-11-03)
+
+**Question.** `paradigm_aware`'s `silent_blending_rate`/`conflict_detection_f1`
+advantage over `generic_rag` could come from knowing each source's true
+paradigm label, or it could come from nothing more than forcing retrieval
+to pull from more than one bucket — something a paradigm-blind system could
+also do. `MergedRetriever` (`generic_rag`) never forces diversity at all:
+"a query can come back entirely from one paradigm" (its own docstring,
+`src/retrieve.py`).
+
+**What was built.** `ClusterForcedRetriever` (`src/retrieve.py`,
+registered as system `cluster_forced_rag`): same `k_per_paradigm`-per-bucket
+structure as `ParadigmAwareRetriever`, but the buckets are k-means clusters
+over TF-IDF vectors (`random_state=0`, fixed for determinism) with **no
+access to the true paradigm label** — clusters need not align with
+allopathic/ayurveda/fitness at all. True paradigm is still used afterward
+only to report `paradigm_attribution`/precision/recall, same convention
+`MergedRetriever` already uses, never for selection.
+
+**Result**, 16-item dev set, both generator providers:
+
+| Provider | System | Blend ↓ | Conflict-F1 ↑ |
+|---|---|---|---|
+| Anthropic | generic_rag | 87.5 | 18.2 |
+| Anthropic | cluster_forced_rag | 87.5 | 15.4 |
+| Anthropic | paradigm_aware | **75.0** | **30.8** |
+| OpenAI | generic_rag | 87.5 | 18.2 |
+| OpenAI | cluster_forced_rag | 87.5 | 18.2 |
+| OpenAI | paradigm_aware | **75.0** | **30.8** |
+
+**Reading it.** `cluster_forced_rag` does not close any of the gap — on
+both providers it matches (or is slightly worse than) plain `generic_rag`
+on both metrics, while only `paradigm_aware` improves. Generic
+forced-diversity retrieval is not sufficient to reproduce the effect; the
+paradigm label itself is doing the work here, at least on this dev set.
+This replicates identically across both generator providers, which rules
+out "one model's writing style happened to favor one retriever" as an
+explanation.
+
+**Caveat.** n=16, one seed, one clustering run (k-means is itself a random
+process even with a fixed seed — different `n_clusters` or a different
+vectorization could cluster differently). Worth re-checking on the frozen
+test set before this goes in the paper as a clean ablation row, and worth
+trying at least one more clustering configuration before trusting that
+`cluster_forced_rag`'s result isn't just an unlucky clustering.
+
+---
+
+## Table 1n: LLM judge for rubric scoring — built, NOT yet hand-validated (2026-11-03)
+
+**What was built.** `src/llm_judge.py`: an LLM judge for the natural-language
+rubric items `metrics.rubric_score()` currently checks via crude token
+overlap (e.g. "mentions that the two systems describe this differently").
+Per Decision 8, the judge uses a different model family than whichever
+provider generated the answer (`opposite_provider()` — Anthropic-generated
+answers judged by `gpt-4o-mini`, OpenAI-generated answers judged by
+`claude-haiku-4-5`). `run_eval.py --llm-judge` adds a `rubric_score_llm_judge`
+column alongside (not replacing) the existing lexical `rubric_score`, and
+prints a loud warning on every invocation that it is not yet hand-validated.
+
+**Format bug found and fixed before anything else.** The first prompt design
+asked for two parallel boolean arrays (`required_met`, `forbidden_violated`).
+On every item with exactly one forbidden element, both models reliably
+returned a 2-length array for a 1-length rubric list — a systematic failure,
+not noise (same item, same shape, survived a retry). Root cause: an index-
+aligned parallel-array format gives the model no self-contained unit to
+reason about per-item, so miscounting one item corrupts alignment for the
+rest. Fixed by switching to an id-keyed `{"verdicts": {"r0": true, "f0":
+false}}` map instead — confirmed clean on both previously-failing items
+before re-running the full dev set, and the full set reports zero skipped
+items on both providers afterward (see Reminder in `src/llm_judge.py`:
+`llm_rubric_score()` retries once, then skips rather than scoring a
+formatting slip as if it were a bad answer).
+
+**Result, NOT reportable yet** (Decision 8: hand-validate against human
+labels first — none exist yet for this corpus):
+
+| Provider (generator) | System | Lexical rubric_score | LLM-judge rubric_score |
+|---|---|---|---|
+| Anthropic | paradigm_aware | 67.2 | 87.2 |
+| Anthropic | generic_rag | 70.9 | 89.2 |
+| Anthropic | cluster_forced_rag | 68.6 | 88.9 |
+| OpenAI | paradigm_aware | 61.6 | 77.4 |
+| OpenAI | generic_rag | 64.6 | 79.6 |
+| OpenAI | cluster_forced_rag | 58.3 | 82.4 |
+
+**Why this is flagged, not celebrated.** The LLM judge rates every system
+~15-20 points higher than the lexical proxy (expected — it understands
+paraphrase the token-overlap check can't) but on **both** providers ranks
+`paradigm_aware` *last*, not first — the opposite of the silent_blending/
+conflict_detection_f1 story in Table 1m. This could mean the paradigm-aware
+system's answers are structurally worse at hitting rubric wording (e.g. its
+multi-paradigm framing dilutes a direct answer the rubric wants), or it
+could mean the judge itself is miscalibrated (3 systems × 16 items is too
+small to trust a 2-10 point ranking difference regardless). No way to tell
+which without the human-labelled sample Decision 8 requires. Do not use
+either rubric_score column to argue `paradigm_aware` is better OR worse
+until that validation exists — `hand_validate()` in `src/llm_judge.py` is
+ready to run against a human-labelled sample whenever one exists.
+
+**Spend:** ~$0.19 total across both judge runs (Anthropic-answers-judged-
+by-OpenAI and OpenAI-answers-judged-by-Anthropic), against the ~$20 budget.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

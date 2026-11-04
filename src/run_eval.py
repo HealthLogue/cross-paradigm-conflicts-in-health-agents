@@ -8,6 +8,7 @@ transcripts plus a metrics CSV whose columns match the paper's results table.
     python -m src.run_eval --policies silent_arbitration selective_disclosure
     python -m src.run_eval --no-asr-biasing   # the ablation row
     python -m src.run_eval --nli              # real NLI entailment instead of lexical proxy
+    python -m src.run_eval --llm-judge        # LLM judge alongside (not instead of) lexical rubric_score
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from .agent import CrossParadigmAgent
 from .asr import entity_accuracy, load_lexicon, transcribe
 from .build_evalset import load_evalset
 from .llm_clients import BudgetExceeded, BudgetTracker
+from .llm_judge import llm_rubric_score, opposite_provider
 from .metrics import compute_all
 from .provenance import load_corpus
 from .retrieve import build_retriever
@@ -70,7 +72,7 @@ def load_config(path: str | Path) -> dict:
 
 def run_system(system: str, policy: str, items: list[dict], chunks, config: dict,
                use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None,
-               budget: BudgetTracker | None = None) -> dict:
+               budget: BudgetTracker | None = None, use_llm_judge: bool = False) -> dict:
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -133,6 +135,16 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     metrics["system"] = system
     metrics["policy"] = policy
     metrics["entailment_backend"] = "nli" if supports_fn is not None else "lexical"
+    if use_llm_judge:
+        generation = config.get("generation", {})
+        judge_provider = opposite_provider(generation.get("provider", ""))
+        # Additive, not a replacement -- rubric_score (lexical) stays as-is so
+        # no existing number changes. NOT hand-validated against human labels
+        # (Decision 8); don't report this column until that's done.
+        metrics["rubric_score_llm_judge"] = round(
+            llm_rubric_score(responses, items, judge_provider, budget), 1
+        )
+        metrics["llm_judge_provider"] = judge_provider
     metrics["asr_biasing"] = use_biasing
     metrics["entity_asr_accuracy"] = (
         round(100 * sum(entity_stats) / len(entity_stats), 1) if entity_stats else None
@@ -159,7 +171,18 @@ def main() -> None:
                               "generation.backend is 'api' (src/llm_clients.py). The run "
                               "stops as soon as cumulative actual API usage would exceed "
                               "this; already-written rows/transcripts are kept.")
+    parser.add_argument("--llm-judge", action="store_true",
+                         help="Also compute rubric_score_llm_judge (src/llm_judge.py) "
+                              "using a judge from the OTHER provider than "
+                              "generation.provider (Decision 8). Additive -- the "
+                              "existing lexical rubric_score column is unchanged. NOT "
+                              "hand-validated against human labels; don't report this "
+                              "column until that's done (see llm_judge.hand_validate).")
     args = parser.parse_args()
+
+    if args.llm_judge:
+        print("--llm-judge: rubric_score_llm_judge is NOT hand-validated against human "
+              "labels yet (Decision 8) -- treat it as exploratory, not reportable.\n")
 
     supports_fn = None
     if args.nli:
@@ -194,6 +217,7 @@ def main() -> None:
                     out_dir=out_dir,
                     supports_fn=supports_fn,
                     budget=budget,
+                    use_llm_judge=args.llm_judge,
                 )
             except BudgetExceeded as e:
                 print(f"\nStopping early -- {e}")

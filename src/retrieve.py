@@ -217,6 +217,67 @@ class MergedRetriever:
         return grouped
 
 
+class ClusterForcedRetriever:
+    """Generic-RAG retrieval that still forces result diversity, but via
+    unsupervised clustering instead of the true paradigm label.
+
+    Added to answer a specific question about ParadigmAwareRetriever's
+    silent_blending/conflict_detection_f1 advantage: is it because the
+    system knows each source's *paradigm*, or merely because it forces
+    retrieval from more than one bucket (something a paradigm-blind system
+    could also do)? MergedRetriever (generic_rag) never forces diversity at
+    all -- "a query can come back entirely from one paradigm" (see its own
+    docstring). This retriever forces diversity across k-means clusters of
+    the TF-IDF vectors (clusters need not align with the real paradigm
+    labels at all) and is otherwise identical in structure to
+    ParadigmAwareRetriever (k_per_paradigm per bucket, no routing gate).
+    If this closes most of ParadigmAwareRetriever's gap over generic_rag,
+    the paradigm *label* isn't doing much beyond generic forced diversity;
+    if it doesn't, the label itself is pulling weight.
+
+    True paradigm is still used to report paradigm_attribution/precision/
+    recall (same "grouped only for a uniform interface" convention as
+    MergedRetriever) -- never for selection.
+    """
+
+    name = "cluster_forced_rag"
+
+    def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "",
+                 n_clusters: int = len(PARADIGMS), **_ignored):
+        self.index = _Index(chunks, backend, model_name)
+        self.chunks = chunks
+        self.n_clusters = max(1, min(n_clusters, len(chunks))) if chunks else 1
+        self.cluster_of: dict[str, int] = self._cluster(chunks) if chunks else {}
+
+    def _cluster(self, chunks: list[Chunk]) -> dict[str, int]:
+        from sklearn.cluster import KMeans
+
+        texts = [c.text for c in chunks]
+        vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
+        matrix = vectorizer.fit_transform(texts)
+        # Fixed random_state: determinism matters here as everywhere else in
+        # this repo -- re-running must reproduce the same clusters.
+        labels = KMeans(n_clusters=self.n_clusters, random_state=0, n_init=10).fit_predict(matrix)
+        return {c.chunk_id: int(label) for c, label in zip(chunks, labels)}
+
+    def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
+        # Overfetch so every cluster has a chance to have candidates in the
+        # pool before we cap each cluster at k_per_paradigm.
+        overfetch = k_per_paradigm * len(PARADIGMS) * 5
+        hits = self.index.search(query, overfetch)
+
+        by_cluster: dict[int, list[Retrieved]] = {}
+        for hit in hits:
+            by_cluster.setdefault(self.cluster_of[hit.chunk.chunk_id], []).append(hit)
+
+        selected = [hit for cluster_hits in by_cluster.values() for hit in cluster_hits[:k_per_paradigm]]
+
+        grouped: dict[str, list[Retrieved]] = {p: [] for p in PARADIGMS}
+        for hit in selected:
+            grouped[hit.chunk.paradigm].append(hit)
+        return grouped
+
+
 class NoRetrieval:
     """The ungrounded wellness-assistant extreme. Retrieves nothing."""
 
@@ -233,6 +294,7 @@ RETRIEVERS = {
     "paradigm_aware": ParadigmAwareRetriever,
     "generic_rag": MergedRetriever,
     "no_retrieval": NoRetrieval,
+    "cluster_forced_rag": ClusterForcedRetriever,
 }
 
 
