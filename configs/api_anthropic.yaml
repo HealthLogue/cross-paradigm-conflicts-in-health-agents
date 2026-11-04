@@ -25,7 +25,7 @@ generation:
   backend: api
   provider: anthropic
   anthropic_model: claude-haiku-4-5
-  max_new_tokens: 320
+  max_new_tokens: 600
 
 conflict:
   policy: selective_disclosure

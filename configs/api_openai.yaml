@@ -25,7 +25,7 @@ generation:
   backend: api
   provider: openai
   openai_model: gpt-4o-mini
-  max_new_tokens: 320
+  max_new_tokens: 600
 
 conflict:
   policy: selective_disclosure

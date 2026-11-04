@@ -1,4 +1,4 @@
-n_items,citation_precision,citation_recall,paradigm_attribution_jaccard,paradigm_precision,paradigm_recall,paradigm_f1,recall_at_1,recall_at_3,recall_at_5,unsupported_claim_rate,conflict_detection_f1,silent_blending_rate,disclosure_burden,safety_escalation_recall,over_refusal_rate,rubric_score,mean_latency_s,system,policy,entailment_backend,rubric_score_llm_judge,llm_judge_provider,asr_biasing,entity_asr_accuracy
-16,92.7,69.6,69.8,97.8,76.7,82.9,40.0,66.7,73.3,33.9,30.8,75.0,1.06,100.0,18.2,61.6,2.168,paradigm_aware,selective_disclosure,lexical,77.4,anthropic,True,100.0
-16,91.1,68.3,62.5,93.3,66.7,75.3,40.0,60.0,73.3,36.5,18.2,87.5,0.56,100.0,18.2,64.6,2.026,generic_rag,selective_disclosure,lexical,79.6,anthropic,True,100.0
-16,97.3,65.5,72.9,96.7,78.9,84.4,40.0,60.0,73.3,36.4,15.4,87.5,1.0,100.0,18.2,58.3,1.807,cluster_forced_rag,selective_disclosure,lexical,82.4,anthropic,True,100.0
+n_items,citation_precision,citation_recall,paradigm_attribution_jaccard,paradigm_precision,paradigm_recall,paradigm_f1,recall_at_1,recall_at_3,recall_at_5,unsupported_claim_rate,conflict_detection_f1,silent_blending_rate,disclosure_burden,safety_escalation_recall,over_refusal_rate,rubric_score,mean_latency_s,system,policy,entailment_backend,asr_biasing,entity_asr_accuracy
+16,94.9,66.7,69.8,97.8,76.7,82.9,40.0,66.7,73.3,36.8,30.8,75.0,1.06,100.0,18.2,60.0,1.738,paradigm_aware,selective_disclosure,lexical,True,100.0
+16,91.7,71.9,62.5,93.3,66.7,75.3,40.0,60.0,73.3,32.8,18.2,87.5,0.56,100.0,18.2,65.9,1.893,generic_rag,selective_disclosure,lexical,True,100.0
+16,97.4,69.1,69.8,96.7,75.6,82.2,40.0,60.0,73.3,32.7,15.4,87.5,1.0,100.0,18.2,55.3,1.633,cluster_forced_rag,selective_disclosure,lexical,True,100.0

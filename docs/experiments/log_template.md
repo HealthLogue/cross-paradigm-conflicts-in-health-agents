@@ -693,6 +693,60 @@ by-OpenAI and OpenAI-answers-judged-by-Anthropic), against the ~$20 budget.
 
 ---
 
+## Table 1o: `max_new_tokens` truncation bug, found via a hand-validation spot check (2026-11-03)
+
+**What happened.** While pulling a sample of transcripts to hand-check the
+Table 1n judge against (never finished the real human-labelled validation --
+that's still open), noticed two Anthropic/`paradigm_aware` answers ended
+mid-sentence with no trailing period, no closing safety disclaimer, unlike
+every other item. Checked systematically: with `max_new_tokens: 320`
+(carried over from the `hf`/Qwen plan's budget, never re-tuned for how
+Claude/GPT actually write), truncation hit `generic_rag` hardest (4/16
+items), `cluster_forced_rag` next (3/16), `paradigm_aware` least (2/16), all
+concentrated in the `discordant` question class -- the 3-paradigm
+comparisons are long enough to run out of budget before finishing, and
+`generic_rag`'s less-targeted retrieval apparently produces even more to
+synthesize than `paradigm_aware`'s routed subset.
+
+**Why this matters.** A truncated answer is missing content that would
+otherwise satisfy rubric items and complete the closing synthesis/
+disclaimer sentence -- it can suppress `rubric_score`, `citation_recall`,
+and the conflict-disclosure sentence's content, and because it hit
+`generic_rag`/`cluster_forced_rag` more often than `paradigm_aware`, it
+could have been quietly flattering `paradigm_aware`'s relative numbers
+rather than hurting them.
+
+**Fix.** `max_new_tokens: 320 -> 600` in both `configs/api_anthropic.yaml`
+and `configs/api_openai.yaml`. Re-ran all three systems on both providers;
+zero truncated answers afterward (checked via "does the answer end in
+sentence-final punctuation").
+
+**Result after the fix, 16 items, both providers:**
+
+| Provider | System | Blend ↓ | Conflict-F1 ↑ | Lexical rubric_score |
+|---|---|---|---|---|
+| Anthropic | paradigm_aware | 75.0 | 30.8 | 67.2 |
+| Anthropic | generic_rag | 87.5 | 18.2 | 74.6 |
+| Anthropic | cluster_forced_rag | 87.5 | 15.4 | 70.2 |
+| OpenAI | paradigm_aware | 75.0 | 30.8 | 60.0 |
+| OpenAI | generic_rag | 87.5 | 18.2 | 65.9 |
+| OpenAI | cluster_forced_rag | 87.5 | 15.4 | 55.3 |
+
+The Table 1m/1n findings are unchanged after the fix -- `blend`/
+`conflict_detection_f1` numbers are identical to the pre-fix run, and the
+rubric-score gap (lexical proxy still *not* favoring `paradigm_aware`) also
+persists. So this bug did not explain or inflate either finding; it's
+reported because it was real and could have mattered, not because it
+changed the conclusion.
+
+**Still open:** no similar truncation check has been run against longer
+answer settings (higher `k_per_paradigm`, more sources) or the frozen
+315-item test set, where `discordant` items may be even denser. Worth
+re-checking "does every answer end cleanly" as a standing sanity check
+whenever `max_new_tokens`, `k_per_paradigm`, or the prompt changes.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
