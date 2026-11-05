@@ -1091,6 +1091,40 @@ For comparison (Table 1r): lexical gold 1/4/6 (F1 16.7), lexical
 
 ---
 
+## Table 1u: routing threshold re-sweep with the llm conflict judge, and the pick (2026-11-05)
+
+**Why.** Table 1q picked its best point with the lexical detector. Blend and
+false-disclosure depend on the detector, so the grid was re-run with
+`--conflict-detector llm` (prompt v3) before choosing. Dev split only.
+`python -m src.sweep_routing --conflict-detector llm --llm-provider anthropic --budget-usd 4 --out results/routing_sweep_llm.csv`
+-- 40 judge calls, $0.09 (identical position sets are judged once).
+
+| `relative_pct` | `absolute_min` | para F1 | all-3 rate | Blend ↓ | False-disc ↓ |
+|---|---|---|---|---|---|
+| 0.10-0.50 | 0.0 / 0.5 | 78.7 | 100.0 (degenerate) | 57.1 | 11.1 |
+| 0.10-0.50 | **0.6011** (~ configured 0.5918) | 75.3 | 37.5 | **57.1** | **0.0** |
+| 0.10-0.50 | 0.6619 (Table 1q's lexical pick) | 74.0 | 31.2 | 71.4 | 0.0 |
+| 0.70 | 0.0 / 0.5 | 83.8 | 68.8 (degenerate) | 57.1 | 0.0 |
+| 0.70 | 0.6011 | 76.7 | 31.2 | 57.1 | 0.0 |
+| 0.80+ | any | 67.6-81.3 | 6.2-25.0 | 71.4-85.7 | 0.0 |
+| generic_rag | (no threshold) | | | 85.7 | 0.0 |
+
+Full grid: `results/routing_sweep_llm.csv`.
+
+**Pick: keep `routing_relative_pct=0.10, routing_absolute_min=0.5918`.**
+- With the llm judge, the configured point already sits on the best
+  blend/false-disclosure corner (57.1 / 0.0; the dev pipeline run in Table 1t
+  gives the same numbers at 0.5918).
+- Table 1q's lexical pick (0.6619) is now *worse* on blend (71.4): its
+  advantage came from the lexical detector's false alarms, not from routing.
+- 0.70 / 0.6011 is +1.4 paradigm F1 and -6 points all-3 rate, i.e. one item
+  of 16. Switching for that would be fitting the dev split, and it would also
+  change routing for every item of the frozen run. Not worth it.
+- `paradigm_aware` beats `generic_rag` on blend (57.1 vs. 85.7) at equal
+  false disclosure (0.0) across the whole 0.10-0.70 band, not one point.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
