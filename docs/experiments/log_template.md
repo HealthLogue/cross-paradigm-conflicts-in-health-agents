@@ -791,6 +791,57 @@ not yet loop over `evaluation.seeds: 3`).
 
 ---
 
+## Table 1q: blend/false-disclosure tradeoff curve across the routing threshold grid (2026-11-05)
+
+**Why.** Vizuara's 2026-11-04 feedback asked for the tradeoff plotted across
+threshold settings, not reported at one operating point -- "if
+paradigm_aware's curve sits below generic_rag's, that's a much stronger
+result than any single row, and it can't be gamed."
+
+**What was built.** Extended `src/sweep_routing.py` (Phase 4c's existing
+grid-sweep script) to also compute `silent_blending_rate` and
+`false_disclosure_rate` at every `(relative_pct, absolute_min)` grid point,
+plus a fixed `generic_rag` reference point (no threshold to sweep). Both
+new metrics are determined by retrieval + conflict detection, not by the
+generator, so this reuses the script's existing free `generator="extractive"`
+path -- zero API cost for the whole grid. New plot:
+`results/routing_sweep_tradeoff.png`.
+
+**Bug found and fixed first.** The script's existing retrieval calls (both
+before and after this change) were retrieving on the raw `spoken_variant`,
+never applying ASR lexicon biasing -- unlike `run_eval.py`, which always
+does. This wasn't a hypothetical gap: on this dev split it changes the
+result. `q001`'s Ayurvedic-term repair ("ashwa gandha" -> "ashwagandha")
+flips its retrieval enough to cross the configured threshold, turning "no
+conflict detected" into "genuine conflict detected" -- moving
+`silent_blending_rate` from 85.7% (unbiased, wrong) to 71.4% (biased,
+matches `results/api_anthropic/metrics.csv` exactly). Fixed by adding
+`_biased_transcripts()`, computed once and threaded through every function
+that retrieves. Confirmed the fixed script's `generic_rag` point (100.0)
+now matches the real pipeline's logged number exactly before trusting the
+grid.
+
+**Result, dev split, extractive generator (free), biased transcripts:**
+
+19 of 45 grid points strictly beat `generic_rag`'s fixed point (100.0
+blend, 33.3 false-disclosure) on `silent_blending_rate` while tying or
+beating it on `false_disclosure_rate` -- not a single cherry-picked row.
+The best point found: blend=71.4, false-disc=22.2 at
+`relative_pct=0.10, absolute_min=0.6619` -- close to, and better on both
+axes than, the currently configured `absolute_min=0.5918`
+(blend=71.4, false-disc=33.3). Full grid: `results/routing_sweep.csv`.
+
+**Reading it.** This is the non-gameable version of the Table 1p finding:
+across a real portion of the threshold grid, not one lucky point,
+`paradigm_aware` sits below-and-left of `generic_rag` on both axes
+simultaneously. Worth re-sweeping and picking a new operating point
+(`absolute_min=0.6619` over the current `0.5918`) given it strictly
+dominates on this evidence -- not done yet, flagged as the next step, and
+per Decision 2's caveat this is still the 16-item dev split, not the
+frozen test set.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`
