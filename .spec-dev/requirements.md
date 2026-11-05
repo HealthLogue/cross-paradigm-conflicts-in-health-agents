@@ -326,19 +326,29 @@ can actually hallucinate.
   types as conflict. Prompt v3 uses them (Table 1t, tuned on dev only,
   tuning stopped): gold F1 54.5 (lexical 16.7), `paradigm_aware` 0 FP,
   every flag has a correct reason; recall ~3/7, limited by retrieved text.
-  Open decision: switch the Phase 9 detector to `llm` (v3). `lexical` stays
-  the default until agreed.
-- The current configured `routing_absolute_min: 0.5918` is not the best
-  point found by the re-swept grid (`0.6619` strictly dominates it on both
-  axes, Table 1q) -- not yet re-picked and updated in the configs.
+  Decided (2026-11-05): `llm` (v3, anthropic judge) is the default and the
+  Phase 9 detector; `lexical` and `nli` stay selectable comparison rows.
+- Routing threshold: re-swept with the llm judge (Table 1u); 0.6619 was only
+  better under the lexical detector. Kept 0.10 / 0.5918.
 - Everything above is on the 16-item dev split only. None of it has been
   run against the frozen 315-item test set yet -- that's Phase 9.
 
-### Phase 9 — Main experiments (Weeks 5-8). NOT STARTED
+### Phase 9 — Main experiments (Weeks 5-8). RUNS DONE (2026-11-05), analysis open
 **Goal:** produce the actual headline numbers for the paper, with enough
 repetition and statistical rigor to trust them.
-Run `run_baseline.sh`, `run_conflict_policies.sh`, `run_ablations.sh`. Three
-seeds each, bootstrap confidence intervals on every headline number.
+`scripts/run_phase9.sh` on the frozen 315 items: 3 systems x 2 generators,
+lexical-detector comparison, 4 policies, 2 ablations. 3 seeds, item-level
+bootstrap CIs (`src/metrics.py`). Results: Table 1v, Table 2, Table 3 in
+`docs/experiments/log_template.md`.
+
+**Headline (negative):** paradigm_aware does not beat generic_rag on blend
+(63.2 vs. 62.1) and is worse on paradigm F1 (83.1 vs. 86.8). The dev-split
+gap (Table 1u) did not generalise. Only false disclosure favours it (7.5 vs.
+10.5, n.s.). Escalation recall 50.7 / over-refusal 7.4 in every run.
+
+**Still open:** failure taxonomy from the judge's missed conflicts;
+hand-check a sample of NLI `supports()` = False on API answers (citation
+precision 36-44%); framing decision with Vizuara.
 
 ### Phase 10 — Voice/audio (Week 8). NOT STARTED
 **Goal:** test the system under realistic speech conditions, not just clean

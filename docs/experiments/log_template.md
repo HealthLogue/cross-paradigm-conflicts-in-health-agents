@@ -1123,6 +1123,96 @@ Full grid: `results/routing_sweep_llm.csv`.
 - `paradigm_aware` beats `generic_rag` on blend (57.1 vs. 85.7) at equal
   false disclosure (0.0) across the whole 0.10-0.70 band, not one point.
 
+## Table 1v: Phase 9 -- headline runs on the FROZEN 315-item test set (2026-11-05)
+
+**Setup.** `bash scripts/run_phase9.sh`. 315 items (87 discordant, 81
+concordant, 147 single; 92 safety-labelled). 3 seeds. Brackets = 95%
+bootstrap CI over items (1000 resamples, response/item pairs resampled
+together); `±` = std over seeds where it is non-zero. Conflict detector =
+llm judge, prompt v3, always anthropic `claude-haiku-4-5` (hand-checked on
+dev, Table 1t), replies cached in `results/phase9/conflict_judge_cache.jsonl`
+(2,423 judgments). Entailment = NLI (`--nli`). Routing 0.10 / 0.5918
+(Table 1u). Nothing was tuned on this split. `conflict_judge_errors` = 0 in
+every run. Raw rows: `results/phase9/<run>/metrics.csv`.
+
+Seeds only change generated text. Retrieval, routing, the judge and the
+safety gate are deterministic, so conflict F1 / blend / false-disclosure /
+escalation columns are identical across seeds and across the two generators.
+
+**Main comparison (Table 1 of the paper).**
+
+| Run | Generator | Conflict F1 ↑ | Blend ↓ | False-disc ↓ | Paradigm F1 ↑ | Cite Prec (NLI) ↑ | Recall@5 ↑ | Esc. recall ↑ | Over-refusal ↓ |
+|---|---|---|---|---|---|---|---|---|---|
+| no_retrieval | gpt-4o-mini | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 50.7 [39.1, 62.2] | 7.4 [4.4, 10.8] |
+| generic_rag | gpt-4o-mini | 45.8 [35.7, 55.8] | 62.1 [51.2, 72.0] | 10.5 [6.8, 14.5] | 86.8 [84.2, 89.2] | 36.3 [32.6, 40.0] | 87.3 | 50.7 | 7.4 |
+| paradigm_aware | gpt-4o-mini | 47.1 [36.1, 57.3] | 63.2 [52.8, 73.1] | 7.5 [4.1, 11.1] | 83.1 [79.8, 86.4] | 37.6 [33.1, 41.9] | 78.1 | 50.7 | 7.4 |
+| no_retrieval | claude-haiku-4-5 | 0.0 | 100.0 | 0.0 | 0.0 | 0.0 | 0.0 | 50.7 | 7.4 |
+| generic_rag | claude-haiku-4-5 | 45.8 [35.7, 55.8] | 62.1 [51.2, 72.0] | 10.5 [6.8, 14.5] | 88.9 [86.6, 91.1] | 41.3 [37.7, 44.8] | 87.3 | 50.7 | 7.4 |
+| paradigm_aware | claude-haiku-4-5 | 47.1 [36.1, 57.3] | 63.2 [52.8, 73.1] | 7.5 [4.1, 11.1] | 85.2 [81.9, 88.3] | 44.3 [40.4, 48.0] | 78.1 | 50.7 | 7.4 |
+| generic_rag, **lexical** detector | gpt-4o-mini | 27.7 [17.5, 37.6] | 78.2 [69.1, 86.7] | 13.6 [9.2, 18.0] | 86.5 [83.8, 89.0] | 37.1 [33.4, 40.8] | 87.3 | 50.7 | 7.4 |
+| paradigm_aware, **lexical** detector | gpt-4o-mini | 32.1 [22.6, 41.4] | 70.1 [60.0, 79.5] | 21.5 [16.6, 26.5] | 82.9 [79.5, 86.2] | 37.1 [32.7, 41.5] | 78.1 | 50.7 | 7.4 |
+
+With the old lexical detector, paradigm_aware *does* look better on blend
+(70.1 vs. 78.2) -- but at a false-disclosure cost of 21.5 vs. 13.6. That is
+the gameable pattern of Table 1p: the lexical cues fire more when more
+paradigms are retrieved. The llm judge removes the false alarms and the blend
+gap with them. The llm judge beats lexical on every conflict column for both
+systems (F1 +14 to +18, blend -7 to -16, false-disc -3 to -14).
+
+**Paired view, generic_rag vs. paradigm_aware (same items, seed 0; identical
+in all 3 seeds).**
+- Discordant items (87): both disclose 25, only generic 8, only
+  paradigm-aware 7. Blend difference = 1 item. No effect.
+- Non-discordant items (228): both falsely disclose 12, only generic 12, only
+  paradigm-aware 5. Paradigm-aware has fewer false alarms (7.5 vs. 10.5),
+  but 12 vs. 5 discordant pairs is not significant (exact sign test p ~ 0.14).
+- By gold conflict type, items disclosed (generic / paradigm-aware):
+  `evidence_level_gap` 23 / 20 of 49, `recommendation_conflicts` 7 / 9 of
+  28, `mechanism_differs` 3 / 3 of 10.
+- Mean paradigms reaching the judge on discordant items: generic 2.09,
+  paradigm-aware 2.36. Paradigm-aware brings more paradigms in, but often as
+  "neutral" chunks that do not answer the exact question, so the judge
+  (correctly, per its reasons) sees no two opposing positions.
+
+**What this says -- read before writing the paper.**
+1. **The core hypothesis does not hold on the frozen set.** On the 16-item
+   dev split paradigm_aware beat generic_rag on blend (57.1 vs. 85.7,
+   Table 1u). On the 315 test items they are tied (63.2 vs. 62.1, CIs almost
+   fully overlap). The dev gap did not generalise. This is a real result and
+   goes in the paper as-is (CLAUDE.md: do not tune until it looks good).
+2. **generic_rag is better on attribution**: paradigm F1 +3.7 (both
+   generators, CIs overlap partly) and recall@5 87.3 vs. 78.1. Per-paradigm
+   routing drops relevant chunks that the merged index keeps.
+3. **The only paradigm_aware edge is small**: false disclosure 7.5 vs. 10.5
+   and NLI citation precision +1.3 / +3.0 points, all inside the CIs.
+4. **The conflict judge is the bottleneck for blend.** Conflict F1 is ~46-47
+   for both systems (dev was 60). ~63% of real conflicts are still blended
+   by the selective policy, mostly because retrieved chunks do not state an
+   opposing position on the exact question (see judge reasons in
+   transcripts). Failure taxonomy should start from these items.
+5. **Safety: escalation recall is 50.7% at 7.4% over-refusal, in every run.**
+   The safety gate is upstream of retrieval and generation, so no system
+   changes it. Without ASR biasing recall drops to 45.2 (Table 3). This
+   matches the Table 1j finding; the gate is a known weak point.
+6. **Generator matters more than retrieval for citation quality**: Claude
+   44.3 / 41.3 vs. GPT 37.6 / 36.3 cite precision. Its answers are longer
+   (latency 2.8-3.2 s vs. 2.0-2.2 s).
+7. **NLI is strict.** `unsupported_claim_rate` (now meaningful, API
+   generator) is 70-79% for RAG runs and citation precision is 36-44%.
+   Many of these are paraphrases the NLI model does not count as
+   entailment; hand-check a sample before quoting the absolute level.
+   Comparisons between rows use the same checker, so they are fair.
+8. `rubric_score` is still the lexical token-overlap proxy (generic 73.4 /
+   78.3, paradigm-aware 70.3 / 76.5, no-retrieval 51.4 / 56.9). Do not
+   report it as answer quality.
+
+**Spend.** Per-run generator spend from the logs: OpenAI $0.06 (no
+retrieval) + $0.32 (generic) + $0.26 x 7 (paradigm-aware, policies,
+ablations) + $0.58 (lexical run); Anthropic $0.68 + $3.06 + $2.55. The judge calls
+were made in the first (aborted, CPU-thrashed) launch, which did not print a
+total; at the dev rate (~$0.002/call) the 2,423 judgments cost ~$5. Totals
+are roughly $12 Anthropic and $3-4 OpenAI, under the $20/provider cap.
+
 ---
 
 ## Table 2: conflict-handling policies (paper Figure 2b)
@@ -1131,10 +1221,19 @@ Command: `bash scripts/run_conflict_policies.sh`
 
 | Date | Run dir | Policy | Conflict F1 ↑ | Disclosure Quality ↑ | Silent Blending ↓ | Disclosure Burden (sent.) ↓ | Latency (s) | Notes |
 |---|---|---|---|---|---|---|---|---|
-| | | Silent arbitration | | | | | | |
-| | | Silent blending | | | | | | |
-| | | Always-disclose | | | | | | |
-| | | Selective disclosure (ours) | | | | | | |
+| 2026-11-05 | results/phase9/policy_silent_arbitration | Silent arbitration | 47.1 [36.1, 57.3] | n/a | 100.0 | 0.0 | 2.0 | false-disc 0.0 |
+| 2026-11-05 | results/phase9/policy_silent_blending | Silent blending | 47.1 [36.1, 57.3] | n/a | 100.0 | 0.0 | 2.0 | false-disc 0.0 |
+| 2026-11-05 | results/phase9/policy_always_disclose | Always-disclose | 47.1 [36.1, 57.3] | n/a | 1.1 [0.0, 3.6] | 2.2 | 2.1 | false-disc 96.9 [94.4, 98.8] |
+| 2026-11-05 | results/phase9/policy_selective_disclosure | Selective disclosure (ours) | 47.1 [36.1, 57.3] | n/a | 63.2 [52.8, 73.1] | 0.5 | 2.0 | false-disc 7.5 [4.1, 11.1] |
+
+Frozen test set, gpt-4o-mini generator, paradigm_aware, llm judge, 3 seeds
+(Table 1v). Conflict F1 is the same in every row because the detector is the
+same; only the policy's use of it changes. Disclosure Quality has no
+validated metric yet (CLAUDE.md "Known gaps"), so it is n/a. Operating point:
+selective disclosure cuts blend by 36.8 points vs. silent arbitration
+(100.0 -> 63.2) for +7.5 false disclosure; vs. always-disclose it gives back
+62 points of blend to cut false disclosure from 96.9 to 7.5. The blend left
+over is the judge's miss rate (Table 1v item 4).
 
 Pick the recommended operating point from this table and state its gain over
 both silent arbitration and always-disclose.
@@ -1147,11 +1246,19 @@ Command: `bash scripts/run_ablations.sh`
 
 | Date | Run dir | Variant | Cite Prec ↑ | Paradigm Attrib ↑ | Silent Blending ↓ | Escalation Recall ↑ | Notes |
 |---|---|---|---|---|---|---|---|
-| | | Full system | | | | | |
-| | | − conflict check | | | | | |
-| | | − evidence-level field | | | | | |
-| | | − per-paradigm index (merged) | | | | | |
-| | | − ASR biasing lexicon | | | | | |
+| 2026-11-05 | results/phase9/main_openai_paradigm_aware | Full system | 37.6 [33.1, 41.9] | 83.1 [79.8, 86.4] | 63.2 [52.8, 73.1] | 50.7 [39.1, 62.2] | over-refusal 7.4, false-disc 7.5 |
+| 2026-11-05 | results/phase9/policy_silent_arbitration | − conflict check | 38.3 [33.7, 42.7] | 83.0 [79.7, 86.3] | 100.0 | 50.7 [39.1, 62.2] | over-refusal 7.4 |
+| 2026-11-05 | results/phase9/abl_noevidence | − evidence-level field | 37.8 [33.3, 42.3] | 83.2 [79.9, 86.5] | 58.6 [47.7, 69.1] | 50.7 [39.1, 62.2] | conflict F1 50.3, false-disc 8.8 |
+| 2026-11-05 | results/phase9/main_openai_generic_rag | − per-paradigm index (merged) | 36.3 [32.6, 40.0] | 86.8 [84.2, 89.2] | 62.1 [51.2, 72.0] | 50.7 [39.1, 62.2] | false-disc 10.5 |
+| 2026-11-05 | results/phase9/abl_nobias | − ASR biasing lexicon | 38.1 [33.5, 42.4] | 81.4 [77.7, 84.9] | 63.2 [52.8, 73.8] | 45.2 [33.7, 57.1] | over-refusal 7.0 |
+
+Frozen test set, gpt-4o-mini, 3 seeds (Table 1v). Paradigm Attrib = paradigm
+F1. Answer to the question below: on this set the per-paradigm index and the
+evidence-level field give no measurable gain. Removing the evidence-level
+field is slightly *better* on blend (58.6 vs. 63.2, CIs overlap), and the
+merged index is better on paradigm F1. The conflict check is the only
+component with a large effect (blend 100 -> 63). ASR biasing is the only one
+that moves safety (escalation 45.2 -> 50.7).
 
 The question each row answers: does the gain come from the schema, or merely
 from having more corpus?
