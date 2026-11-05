@@ -317,10 +317,14 @@ can actually hallucinate.
 - Conflict detector: pairwise NLI was built (`conflict.detector: nli`) and
   hand-validated -- 0/13 firing sentence pairs were genuine disagreements, so
   it is a negative result, not a replacement (Table 1r). `lexical` remains
-  the default and remains a proxy. A question-aware LLM judge is now wired
+  the default and remains a proxy. A question-aware LLM judge
   (`conflict.detector: llm`, `src/llm_conflict.py`, kit prompt
-  `prompts/conflict_check.txt`) but not yet run: needs an API key, then the
-  same hand-check of its `reason` strings on the dev split.
+  `prompts/conflict_check.txt`) was run on the dev split and hand-checked
+  (Table 1s): 0 false alarms and mostly correct reasons, but it misses
+  `mechanism_differs` / `evidence_level_gap` items because the prompt
+  defines conflict as incompatible actions. Open decision: which
+  definition of "conflict" the paper uses (prompt and labels must agree)
+  before it can replace `lexical`.
 - The current configured `routing_absolute_min: 0.5918` is not the best
   point found by the re-swept grid (`0.6619` strictly dominates it on both
   axes, Table 1q) -- not yet re-picked and updated in the configs.

@@ -100,7 +100,7 @@ finished, and do not report metrics that depend on them as if they were real:
 | Eval set | 8 items | Week 4: 250-400, stratified, frozen |
 | Generator | `extractive` (cannot hallucinate) | Week 5: `hf` backend |
 | Entailment (`supports()`) | lexical overlap | Week 5: NLI model |
-| Conflict detection | lexical stance cues (pairwise NLI tried and rejected, Table 1r) | LLM judge |
+| Conflict detection | lexical stance cues (pairwise NLI rejected, Table 1r; LLM judge hand-checked on dev, Table 1s) | LLM judge |
 | Rubric scoring | token overlap | Week 5: LLM judge |
 | Audio | written `spoken_variant` | Week 8: real audio plus noise |
 

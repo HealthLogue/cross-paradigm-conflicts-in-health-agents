@@ -906,9 +906,8 @@ cannot see that.
   "contradictions". Reported here as a negative result for the
   pairwise-NLI design, kept in the code as a comparison row.
 - The lexical detector stays the default, and stays a proxy: 1/7 on gold
-  chunks. The remaining candidate is a question-aware detector (LLM judge
-  given the query plus each paradigm's position chunk), which needs API
-  keys -- not built yet, pending a decision.
+  chunks. The remaining candidate, a question-aware LLM judge, was built
+  and hand-checked next (Table 1s).
 - Evidence-level ablation (lexical, `paradigm_aware`): the aggregate
   barely moves (blend 71.4 both, false-disclosure 33.3 -> 44.4), but 3/16
   decisions flip underneath it -- q001 (discordant) lost, q007 (discordant)
@@ -917,6 +916,80 @@ cannot see that.
   items. The real row is Table 3 on the frozen set.
 - The routing threshold re-pick (Table 1q) should wait until the detector
   is settled, since blend/false-disclosure are computed through it.
+
+---
+
+## Table 1s: conflict detector -- question-aware LLM judge, hand-validated (2026-11-05)
+
+**What was run.** `conflict.detector: llm` (`src/llm_conflict.py`, prompt
+`prompts/conflict_check.txt`). The judge sees the user question plus each
+paradigm's position chunk and returns per-paradigm stances, `is_discordant`
+and a one-sentence `reason`. Judge: anthropic `claude-haiku-4-5`.
+Command: `python -m src.validate_conflict_detector --detectors llm
+--llm-provider anthropic --budget-usd 1`. Output:
+`results/conflict_detector_validation/{summary_llm,per_item_llm}.csv`.
+78 judge calls, $0.15 (BudgetTracker), 0 judge errors (no malformed JSON).
+Same 16-item dev split (7 discordant), extractive generator.
+
+| Setting | System | Detector | Evidence level | TP | FP | FN | Conflict F1 | Blend ↓ | False-disc ↓ |
+|---|---|---|---|---|---|---|---|---|---|
+| gold chunks | - | llm | on | 2 | 0 | 5 | 44.4 | | |
+| pipeline | generic_rag | llm | on | 2 | 0 | 5 | 44.4 | 71.4 | 0.0 |
+| pipeline | paradigm_aware | llm | on | 3 | 0 | 4 | 60.0 | 57.1 | 0.0 |
+| gold chunks | - | llm | **off** | 1 | 0 | 6 | 25.0 | | |
+| pipeline | generic_rag | llm | **off** | 2 | 0 | 5 | 44.4 | 71.4 | 0.0 |
+| pipeline | paradigm_aware | llm | **off** | 3 | 0 | 4 | 60.0 | 57.1 | 0.0 |
+
+For comparison (Table 1r): lexical gold 1/4/6 (F1 16.7), lexical
+`paradigm_aware` 2/3/5 (33.3, blend 71.4, false-disc 33.3).
+
+**Hand validation (every `reason` string read, gold + `paradigm_aware`
+pipeline).**
+- **No false alarms.** FP = 0 in all six rows. All 9 non-discordant items
+  get sensible reasons ("compatible actions, different emphasis", "absence
+  of a position is not disagreement", or fewer than two paradigms present).
+  This is the clear improvement over lexical (3-4 FP) and NLI.
+- **Flags are mostly real.** Of the 5 positive flags (2 gold, 3 pipeline):
+  q009 gold and q009 pipeline are genuine (allopathic: levothyroxine, no
+  supplements vs. Ayurveda: ashwagandha normalised TSH). q001 pipeline is
+  reasonable (allopathic recommends against supplements; Ayurveda gives no
+  contraindication). q001 gold has the right label but a weak reason
+  ("Ayurveda takes no position"). q011 pipeline is right for the wrong
+  reason: only Ayurveda takes a stance (it warns about unsupervised use);
+  the other two are NEUTRAL, so by the prompt's own rule this is not a
+  cross-paradigm disagreement. So 3/5 clearly genuine, vs. 0/13 for NLI.
+  The judge also breaks its own rule in two places (OPPOSES vs. NEUTRAL
+  called discordant in q001 gold and q011 pipeline).
+- **Misses are mostly a definition mismatch, not judge error.** Gold FNs:
+  q007 is structural (its gold set has only an Ayurveda chunk, so no
+  cross-paradigm detector can fire). q014 and q015 are labelled
+  `mechanism_differs`; the judge says the actions are compatible, which is
+  what the prompt asks ("differences in emphasis ... are NOT
+  disagreements"). q011 (`evidence_level_gap`) and q016
+  (`recommendation_conflicts`, NICE guideline vs. single-arm CCRAS trial)
+  are read as compatible advice with different evidence. The prompt defines
+  conflict as *incompatible actions*; the eval set's `agreement_label` also
+  counts mechanism and evidence-strength gaps as discordant.
+- **Why it matters for Phase 9.** In the frozen test set the 87 discordant
+  items are 49 `evidence_level_gap`, 28 `recommendation_conflicts`, 10
+  `mechanism_differs` (label counts only; nothing was run on it). With the
+  current prompt, recall on the majority type will likely be low, and
+  silent-blending numbers will reflect the prompt's narrow definition.
+- Evidence-level ablation: pipeline rows do not move; on gold chunks q001
+  is lost with the field off.
+
+**Reading it.**
+- The LLM judge is the first detector that passes the precision side of the
+  hand check (0 FP, reasons readable and mostly correct). It is a better
+  detector than lexical or NLI.
+- It is **not yet** ready for headline numbers, because its definition of
+  conflict (incompatible actions) is narrower than the eval set's
+  (`evidence_level_gap` and `mechanism_differs` also count). Before
+  Phase 9, the team must pick one definition and make the prompt and the
+  labels agree. Prompt changes may be tuned on the dev split only.
+- `lexical` stays the default until that decision is made.
+- n=16 (7 discordant): one item moves F1 by ~10 points. Treat this as a
+  sanity check, not an estimate.
 
 ---
 
