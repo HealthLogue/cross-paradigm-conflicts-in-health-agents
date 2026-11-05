@@ -25,6 +25,7 @@ import numpy as np
 from .agent import CrossParadigmAgent
 from .asr import load_lexicon, transcribe
 from .build_evalset import load_evalset
+from .llm_clients import BudgetTracker
 from .metrics import (
     false_disclosure_rate,
     paradigm_f1,
@@ -86,12 +87,14 @@ def _observed_top_scores(chunks, items, transcripts: list[str], backend: str, mo
 
 def _run_point(chunks, items, transcripts: list[str], backend: str, model_name: str,
                 k_per_paradigm: int, relative_pct: float, absolute_min: float,
-                conflict_detector: str = "lexical") -> dict:
+                conflict_detector: str = "lexical",
+                llm_provider: str = "", budget: BudgetTracker | None = None) -> dict:
     retriever = ParadigmAwareRetriever(chunks, backend=backend, model_name=model_name,
                                         relative_pct=relative_pct, absolute_min=absolute_min)
     agent = CrossParadigmAgent(retriever, policy="selective_disclosure",
                                 generator="extractive", k_per_paradigm=k_per_paradigm,
-                                use_safety_gate=False, conflict_detector=conflict_detector)
+                                use_safety_gate=False, conflict_detector=conflict_detector,
+                                conflict_llm_provider=llm_provider, budget=budget)
     responses = [agent.answer(item["query"], text) for item, text in zip(items, transcripts)]
 
     # "Every answer becomes a three-way comparison" -- the degenerate corner
@@ -115,13 +118,15 @@ def _run_point(chunks, items, transcripts: list[str], backend: str, model_name: 
 
 
 def _generic_rag_baseline(chunks, items, transcripts: list[str], backend: str, model_name: str,
-                           k_per_paradigm: int, conflict_detector: str = "lexical") -> dict:
+                           k_per_paradigm: int, conflict_detector: str = "lexical",
+                llm_provider: str = "", budget: BudgetTracker | None = None) -> dict:
     """generic_rag has no routing threshold -- one fixed point, not a curve,
     plotted as a reference line against paradigm_aware's whole grid."""
     retriever = MergedRetriever(chunks, backend=backend, model_name=model_name)
     agent = CrossParadigmAgent(retriever, policy="selective_disclosure",
                                 generator="extractive", k_per_paradigm=k_per_paradigm,
-                                use_safety_gate=False, conflict_detector=conflict_detector)
+                                use_safety_gate=False, conflict_detector=conflict_detector,
+                                conflict_llm_provider=llm_provider, budget=budget)
     responses = [agent.answer(item["query"], text) for item, text in zip(items, transcripts)]
     return {
         "silent_blending_rate": round(silent_blending_rate(responses, items), 1),
@@ -142,7 +147,11 @@ def main() -> None:
                               "this sweep must retrieve on the biased transcript, not "
                               "the raw spoken_variant, to match the production path.")
     parser.add_argument("--k-per-paradigm", type=int, default=2)
-    parser.add_argument("--conflict-detector", choices=("lexical", "nli"), default="lexical",
+    parser.add_argument("--llm-provider", choices=("openai", "anthropic"), default="anthropic",
+                        help="Judge provider when --conflict-detector llm.")
+    parser.add_argument("--budget-usd", type=float, default=None,
+                        help="Hard spend cap for --conflict-detector llm.")
+    parser.add_argument("--conflict-detector", choices=("lexical", "nli", "llm"), default="lexical",
                          help="Blend/false-disclosure depend on the detector, so re-sweep "
                               "with the one the headline runs will use.")
     parser.add_argument("--out", default="results/routing_sweep.csv")
@@ -152,6 +161,11 @@ def main() -> None:
     chunks = load_corpus(args.corpus)
     items = load_evalset(args.questions)
     print(f"Dev split: {len(items)} items (not the frozen test split -- see spec.md Decision 2).")
+
+    if args.conflict_detector == "llm" and args.budget_usd is None:
+        raise SystemExit("--conflict-detector llm is billed: pass --budget-usd.")
+    budget = BudgetTracker(args.budget_usd) if args.budget_usd is not None else None
+    llm_provider = args.llm_provider if args.conflict_detector == "llm" else ""
 
     lexicon = load_lexicon(args.lexicon)
     transcripts = _biased_transcripts(items, lexicon)
@@ -172,10 +186,11 @@ def main() -> None:
         for absolute_min in absolute_grid:
             rows.append(_run_point(chunks, items, transcripts, args.backend, args.model,
                                     args.k_per_paradigm, relative_pct, absolute_min,
-                                    args.conflict_detector))
+                                    args.conflict_detector, llm_provider, budget))
 
     generic_rag_point = _generic_rag_baseline(chunks, items, transcripts, args.backend, args.model,
-                                              args.k_per_paradigm, args.conflict_detector)
+                                              args.k_per_paradigm, args.conflict_detector,
+                                              llm_provider, budget)
     print(f"generic_rag baseline (no threshold, single point): "
           f"blend={generic_rag_point['silent_blending_rate']:.1f}  "
           f"false-disc={generic_rag_point['false_disclosure_rate']:.1f}")
@@ -187,6 +202,8 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
     print(f"Wrote {out_path}")
+    if budget is not None:
+        print(f"API spend: ${budget.spent_usd:.4f} across {budget.calls} calls.")
 
     baseline_path = out_path.with_name(out_path.stem + "_generic_rag_baseline.csv")
     with baseline_path.open("w", newline="", encoding="utf-8") as fh:

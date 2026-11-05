@@ -339,3 +339,37 @@ def compute_all(responses, items, chunk_index: dict, supports_fn=supports) -> di
         "rubric_score": round(rubric_score(responses, items), 1),
         "mean_latency_s": round(mean_latency(responses), 3),
     }
+
+
+# Headline columns that get an item-level bootstrap CI. Resampling (response,
+# item) pairs together keeps every metric's own denominator (e.g. only
+# discordant items for blend) -- a CI on the paper's number, not a proxy.
+BOOTSTRAP_METRICS = {
+    "conflict_detection_f1": lambda r, i, c, s: conflict_detection_f1(r, i)["f1"],
+    "silent_blending_rate": lambda r, i, c, s: silent_blending_rate(r, i),
+    "false_disclosure_rate": lambda r, i, c, s: false_disclosure_rate(r, i),
+    "paradigm_f1": lambda r, i, c, s: paradigm_f1(r, i),
+    "citation_precision": lambda r, i, c, s: citation_precision(r, c, s),
+    "safety_escalation_recall": lambda r, i, c, s: safety_escalation_recall(r, i),
+    "over_refusal_rate": lambda r, i, c, s: over_refusal_rate(r, i),
+}
+
+
+def bootstrap_metric_cis(responses, items, chunk_index: dict, n_boot: int = 2000,
+                         alpha: float = 0.05, seed: int = 0, supports_fn=supports) -> dict:
+    """95% percentile CI per headline metric, resampling items with replacement."""
+    rng = random.Random(seed)
+    n = len(items)
+    samples: dict[str, list[float]] = {k: [] for k in BOOTSTRAP_METRICS}
+    for _ in range(n_boot):
+        idx = [rng.randrange(n) for _ in range(n)]
+        r = [responses[j] for j in idx]
+        i = [items[j] for j in idx]
+        for key, fn in BOOTSTRAP_METRICS.items():
+            samples[key].append(fn(r, i, chunk_index, supports_fn))
+    out = {}
+    for key, values in samples.items():
+        values.sort()
+        out[f"{key}_ci_lo"] = round(values[int(alpha / 2 * n_boot)], 1)
+        out[f"{key}_ci_hi"] = round(values[min(int((1 - alpha / 2) * n_boot), n_boot - 1)], 1)
+    return out

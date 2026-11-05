@@ -27,6 +27,28 @@ PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "conflict_che
 _STANCES = {"supports", "opposes", "neutral"}
 _CONFLICT_TYPES = {"recommendation_conflicts", "evidence_level_gap", "mechanism_differs"}
 _PROMPT: str | None = None
+# Same prompt -> same judgment: sweeps and policy runs re-judge identical
+# position sets many times, and re-billing them adds cost but no information.
+_CACHE: dict[str, dict] = {}
+_CACHE_FILE: Path | None = None
+# 400 truncated real replies on the test set (the judge sometimes adds a
+# per-position "detail" field), which then read as judge errors.
+_MAX_TOKENS = 1024
+
+
+def use_disk_cache(path: str | Path) -> None:
+    """Share judgments across runs (JSONL, append-only). The judge is
+    temperature-0 and keyed on the full prompt, so a hit is the same input;
+    it also keeps the detector fixed across seeds, so seed variance is the
+    generator's alone."""
+    global _CACHE_FILE
+    _CACHE_FILE = Path(path)
+    _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if _CACHE_FILE.exists():
+        for line in _CACHE_FILE.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                _CACHE[row["key"]] = row["judgment"]
 
 
 def _prompt() -> str:
@@ -47,9 +69,9 @@ def format_sources(positions) -> str:
 def _call(prompt: str, provider: str, budget: BudgetTracker | None) -> str:
     model = JUDGE_MODELS[provider]
     if provider == "openai":
-        return call_openai(prompt, model, max_tokens=400, budget=budget)
+        return call_openai(prompt, model, max_tokens=_MAX_TOKENS, budget=budget)
     if provider == "anthropic":
-        return call_anthropic(prompt, model, max_tokens=400, budget=budget)
+        return call_anthropic(prompt, model, max_tokens=_MAX_TOKENS, budget=budget)
     raise ValueError(f"Unknown provider for the llm conflict detector: {provider!r}")
 
 
@@ -84,10 +106,17 @@ def judge_conflict(question: str, positions, provider: str,
     prompt = (_prompt().replace("{question}", question)
               .replace("{sources}", format_sources(positions)))
     paradigms = [p.paradigm for p in positions]
+    key = f"{provider}:{JUDGE_MODELS.get(provider, '')}\n{prompt}"
+    if key in _CACHE:
+        return _CACHE[key]
     for attempt in range(max_retries + 1):
         text = _call(prompt, provider, budget)
         try:
-            return parse_judgment(text, paradigms)
+            _CACHE[key] = parse_judgment(text, paradigms)
+            if _CACHE_FILE is not None:
+                with _CACHE_FILE.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps({"key": key, "judgment": _CACHE[key]}) + "\n")
+            return _CACHE[key]
         except (ValueError, TypeError, json.JSONDecodeError):
             if attempt == max_retries:
                 raise

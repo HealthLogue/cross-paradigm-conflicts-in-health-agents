@@ -26,7 +26,7 @@ from .asr import entity_accuracy, load_lexicon, transcribe
 from .build_evalset import load_evalset
 from .llm_clients import BudgetExceeded, BudgetTracker
 from .llm_judge import llm_rubric_score, opposite_provider
-from .metrics import compute_all
+from .metrics import bootstrap_metric_cis, compute_all
 from .provenance import load_corpus
 from .retrieve import build_retriever
 
@@ -148,6 +148,10 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         metrics = compute_all(responses, items, chunk_index, supports_fn=supports_fn)
     else:
         metrics = compute_all(responses, items, chunk_index)
+    n_boot = int(config.get("evaluation", {}).get("bootstrap_samples", 0))
+    if n_boot > 0:
+        metrics.update(bootstrap_metric_cis(responses, items, chunk_index, n_boot=n_boot,
+                                            **({"supports_fn": supports_fn} if supports_fn else {})))
     metrics["system"] = system
     metrics["policy"] = policy
     metrics["entailment_backend"] = "nli" if supports_fn is not None else "lexical"
@@ -197,7 +201,9 @@ def aggregate_seeds(seed_metrics: list[dict]) -> dict:
         mean = sum(values) / len(values)
         variance = sum((v - mean) ** 2 for v in values) / len(values)
         agg[key] = round(mean, 1)
-        agg[f"{key}_std"] = round(variance ** 0.5, 2)
+        # CI bounds are averaged over seeds; a stdev of a CI bound is noise.
+        if not key.endswith(("_ci_lo", "_ci_hi")):
+            agg[f"{key}_std"] = round(variance ** 0.5, 2)
     agg["n_seeds"] = len(seed_metrics)
     return agg
 
@@ -234,6 +240,9 @@ def main() -> None:
                               "to evaluation.seeds in the config, or 1). Not a true RNG "
                               "seed -- averages over the api backend's real residual "
                               "run-to-run variance at temperature=0.")
+    parser.add_argument("--conflict-cache", default=None,
+                         help="JSONL file of conflict-judge replies shared across runs "
+                              "(detector=llm). Same prompt -> reused reply, not re-billed.")
     parser.add_argument("--llm-judge", action="store_true",
                          help="Also compute rubric_score_llm_judge (src/llm_judge.py) "
                               "using a judge from the OTHER provider than "
@@ -258,6 +267,9 @@ def main() -> None:
         config["conflict"]["detector"] = args.conflict_detector
     if args.no_evidence_level:
         config["conflict"]["use_evidence_level"] = False
+    if args.conflict_cache:
+        from .llm_conflict import use_disk_cache
+        use_disk_cache(args.conflict_cache)
     data = config.get("data", {})
     corpus_path = args.corpus or data.get("corpus", "data/corpus.jsonl")
     questions_path = args.questions or data.get("questions", "data/questions.jsonl")
