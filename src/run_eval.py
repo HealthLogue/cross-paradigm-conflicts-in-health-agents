@@ -144,6 +144,10 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
             log.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     chunk_index = {c.chunk_id: c for c in chunks}
+    if supports_fn is not None and hasattr(supports_fn, "prefetch"):
+        supports_fn.prefetch([(cl.text, chunk_index[cid].text)
+                              for r in responses for cl in r.claims
+                              for cid in cl.cited_chunk_ids if cid in chunk_index])
     if supports_fn is not None:
         metrics = compute_all(responses, items, chunk_index, supports_fn=supports_fn)
     else:
@@ -240,6 +244,8 @@ def main() -> None:
                               "to evaluation.seeds in the config, or 1). Not a true RNG "
                               "seed -- averages over the api backend's real residual "
                               "run-to-run variance at temperature=0.")
+    parser.add_argument("--nli-cache", default=None,
+                        help="JSONL file of NLI supports() decisions shared across runs (--nli).")
     parser.add_argument("--conflict-cache", default=None,
                          help="JSONL file of conflict-judge replies shared across runs "
                               "(detector=llm). Same prompt -> reused reply, not re-billed.")
@@ -258,8 +264,11 @@ def main() -> None:
 
     supports_fn = None
     if args.nli:
-        from .entailment import nli_supports
+        from .entailment import nli_prefetch, nli_supports, nli_use_disk_cache
+        nli_supports.prefetch = nli_prefetch
         supports_fn = nli_supports
+        if args.nli_cache:
+            nli_use_disk_cache(args.nli_cache)
 
     config = load_config(args.config)
     config.setdefault("conflict", {})

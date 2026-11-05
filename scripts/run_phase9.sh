@@ -17,10 +17,16 @@ Q=data/questions_test.jsonl
 OUT=results/phase9
 CACHE=$OUT/conflict_judge_cache.jsonl
 mkdir -p "$OUT/logs"
+# ~13 torch processes on one box: without this each one grabs every core and
+# they thrash (load ~50 on 8 cores). Speed only; numbers are unaffected.
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-1} MKL_NUM_THREADS=${MKL_NUM_THREADS:-1}
 
 run() {  # run <name> <budget_usd> <run_eval args...>
   local name=$1 budget=$2; shift 2
+  # Finished runs are kept (rerunning re-bills the generator for nothing).
+  [ -f "$OUT/$name/metrics.csv" ] && { echo "skip $name (done)"; return; }
   "$PY" -m src.run_eval --questions "$Q" --nli --conflict-cache "$CACHE" \
+    --nli-cache "$OUT/nli_supports_cache.jsonl" \
     --budget-usd "$budget" --out "$OUT/$name" "$@" > "$OUT/logs/$name.log" 2>&1 &
 }
 

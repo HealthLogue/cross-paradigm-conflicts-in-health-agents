@@ -8,8 +8,11 @@ untouched unless a caller explicitly asks for this backend.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 _MODEL_NAME = "cross-encoder/nli-deberta-v3-base"
 _ENTAILMENT_LABEL = "entailment"
@@ -50,28 +53,66 @@ class NLIScorer:
         self._contradiction_idx = next(
             i for i, label in id2label.items() if label == _CONTRADICTION_LABEL
         )
-        self._cache: dict[tuple[str, str], bool] = {}
+        self._cache: dict[str, bool] = {}
+        self._cache_file: Path | None = None
         self._contradiction_cache: dict[tuple[str, str], tuple[float, str, str]] = {}
+
+    def _entails(self, scores) -> bool:
+        entailment_score = scores[self._entailment_idx]
+        return all(
+            entailment_score > scores[i] + _ENTAILMENT_MARGIN
+            for i in range(len(scores))
+            if i != self._entailment_idx
+        )
 
     def supports(self, claim_text: str, chunk_text: str) -> bool:
         """True if any sentence of chunk_text (premise) entails claim_text (hypothesis)."""
-        key = (chunk_text, claim_text)
-        if key in self._cache:
-            return self._cache[key]
-        pairs = [(sentence, claim_text) for sentence in _split_sentences(chunk_text)]
-        all_scores = self.model.predict(pairs)
-        is_entailed = False
-        for scores in all_scores:
-            entailment_score = scores[self._entailment_idx]
-            if all(
-                entailment_score > scores[i] + _ENTAILMENT_MARGIN
-                for i in range(len(scores))
-                if i != self._entailment_idx
-            ):
-                is_entailed = True
-                break
-        self._cache[key] = is_entailed
-        return is_entailed
+        key = _pair_key(chunk_text, claim_text)
+        if key not in self._cache:
+            self.prefetch([(claim_text, chunk_text)])
+        return self._cache[key]
+
+    def prefetch(self, claim_chunk_pairs, batch_size: int = 64) -> None:
+        """Score many (claim, chunk) pairs in one batched pass. Same decision
+        as supports() (max over chunk sentences), only faster: one predict()
+        call per pair was ~1 s/pair on CPU in the Phase 9 runs."""
+        todo, sentence_pairs, owners = {}, [], []
+        for claim_text, chunk_text in claim_chunk_pairs:
+            key = _pair_key(chunk_text, claim_text)
+            if key in self._cache or key in todo:
+                continue
+            todo[key] = False
+            for sentence in _split_sentences(chunk_text):
+                sentence_pairs.append((sentence, claim_text))
+                owners.append(key)
+        if not todo:
+            return
+        # Length-sorted batches waste less compute on padding; order is restored.
+        order = sorted(range(len(sentence_pairs)), key=lambda j: len(sentence_pairs[j][0]) + len(sentence_pairs[j][1]))
+        sorted_scores = self.model.predict([sentence_pairs[j] for j in order], batch_size=batch_size,
+                                           show_progress_bar=False) if sentence_pairs else []
+        all_scores = [None] * len(sentence_pairs)
+        for j, scores in zip(order, sorted_scores):
+            all_scores[j] = scores
+        for key, scores in zip(owners, all_scores):
+            if not todo[key] and self._entails(scores):
+                todo[key] = True
+        self._cache.update(todo)
+        if self._cache_file is not None:
+            with self._cache_file.open("a", encoding="utf-8") as fh:
+                fh.write("".join(json.dumps([k, v]) + "\n" for k, v in todo.items()))
+
+    def use_disk_cache(self, path: str | Path) -> None:
+        """Share supports() decisions across runs/processes (append-only JSONL)."""
+        self._cache_file = Path(path)
+        self._cache_file.parent.mkdir(parents=True, exist_ok=True)
+        if self._cache_file.exists():
+            for line in self._cache_file.read_text(encoding="utf-8").splitlines():
+                try:
+                    k, v = json.loads(line)
+                except ValueError:
+                    continue  # a line cut short by a concurrent writer
+                self._cache[k] = bool(v)
 
 
     def max_contradiction(self, text_a: str, text_b: str) -> tuple[float, str, str]:
@@ -102,6 +143,10 @@ class NLIScorer:
         return best
 
 
+def _pair_key(chunk_text: str, claim_text: str) -> str:
+    return hashlib.sha1(f"{_MODEL_NAME}\0{chunk_text}\0{claim_text}".encode("utf-8")).hexdigest()
+
+
 @lru_cache(maxsize=1)
 def _default_scorer() -> NLIScorer:
     return NLIScorer()
@@ -117,3 +162,11 @@ def nli_supports(claim_text: str, chunk_text: str) -> bool:
 def nli_max_contradiction(text_a: str, text_b: str) -> tuple[float, str, str]:
     """Shares the cached model with nli_supports(). See NLIScorer.max_contradiction."""
     return _default_scorer().max_contradiction(text_a, text_b)
+
+
+def nli_prefetch(claim_chunk_pairs) -> None:
+    _default_scorer().prefetch(claim_chunk_pairs)
+
+
+def nli_use_disk_cache(path: str | Path) -> None:
+    _default_scorer().use_disk_cache(path)
