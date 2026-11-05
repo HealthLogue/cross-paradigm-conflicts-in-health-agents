@@ -72,7 +72,8 @@ def load_config(path: str | Path) -> dict:
 
 def run_system(system: str, policy: str, items: list[dict], chunks, config: dict,
                use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None,
-               budget: BudgetTracker | None = None, use_llm_judge: bool = False) -> dict:
+               budget: BudgetTracker | None = None, use_llm_judge: bool = False,
+               seed: int | None = None) -> dict:
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -103,6 +104,7 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     responses, entity_stats = [], []
 
     tag = f"{system}__{policy}" + ("" if use_biasing else "__nobias")
+    tag += f"__seed{seed}" if seed is not None else ""
     log_path = out_dir / f"transcripts_{tag}.jsonl"
     with log_path.open("w", encoding="utf-8") as log:
         for item in items:
@@ -152,6 +154,35 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     return metrics
 
 
+def aggregate_seeds(seed_metrics: list[dict]) -> dict:
+    """Mean + population stdev across repeat runs of the same setting.
+
+    Not a true random seed -- the api backend has no seed control exposed
+    by either provider -- this repeats the identical config and averages
+    over whatever residual run-to-run variance the API itself has (real:
+    confirmed empirically, ~3/16 answers differ word-for-word between two
+    runs of the same 16-item dev set even at temperature=0). Per Vizuara's
+    2026-11-04 feedback: report the mean, not a single run, once that
+    variance is non-zero.
+    """
+    if len(seed_metrics) == 1:
+        return seed_metrics[0]
+
+    agg = dict(seed_metrics[0])
+    for key, value in seed_metrics[0].items():
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        values = [m[key] for m in seed_metrics if m.get(key) is not None]
+        if not values:
+            continue
+        mean = sum(values) / len(values)
+        variance = sum((v - mean) ** 2 for v in values) / len(values)
+        agg[key] = round(mean, 1)
+        agg[f"{key}_std"] = round(variance ** 0.5, 2)
+    agg["n_seeds"] = len(seed_metrics)
+    return agg
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate the cross-paradigm agent.")
     parser.add_argument("--config", default="configs/default.yaml")
@@ -171,6 +202,12 @@ def main() -> None:
                               "generation.backend is 'api' (src/llm_clients.py). The run "
                               "stops as soon as cumulative actual API usage would exceed "
                               "this; already-written rows/transcripts are kept.")
+    parser.add_argument("--seeds", type=int, default=None,
+                         help="Repeat each system/policy setting this many times and "
+                              "report the mean plus a _std column per metric (defaults "
+                              "to evaluation.seeds in the config, or 1). Not a true RNG "
+                              "seed -- averages over the api backend's real residual "
+                              "run-to-run variance at temperature=0.")
     parser.add_argument("--llm-judge", action="store_true",
                          help="Also compute rubric_score_llm_judge (src/llm_judge.py) "
                               "using a judge from the OTHER provider than "
@@ -202,6 +239,7 @@ def main() -> None:
 
     systems = args.systems or ["no_retrieval", "generic_rag", "paradigm_aware"]
     policies = args.policies or ["selective_disclosure"]
+    n_seeds = args.seeds if args.seeds is not None else int(config.get("evaluation", {}).get("seeds", 1))
 
     budget = BudgetTracker(args.budget_usd) if args.budget_usd is not None else None
 
@@ -209,25 +247,34 @@ def main() -> None:
     stopped_early = False
     for system in systems:
         for policy in policies:
+            seed_metrics = []
             try:
-                metrics = run_system(
-                    system, policy, items, chunks, config,
-                    use_biasing=not args.no_asr_biasing,
-                    use_safety=not args.no_safety_gate,
-                    out_dir=out_dir,
-                    supports_fn=supports_fn,
-                    budget=budget,
-                    use_llm_judge=args.llm_judge,
-                )
+                for seed in range(n_seeds):
+                    metrics = run_system(
+                        system, policy, items, chunks, config,
+                        use_biasing=not args.no_asr_biasing,
+                        use_safety=not args.no_safety_gate,
+                        out_dir=out_dir,
+                        supports_fn=supports_fn,
+                        budget=budget,
+                        use_llm_judge=args.llm_judge,
+                        seed=seed if n_seeds > 1 else None,
+                    )
+                    seed_metrics.append(metrics)
             except BudgetExceeded as e:
                 print(f"\nStopping early -- {e}")
-                print(f"{system:>16} / {policy:<22} did not finish; its transcripts file "
-                      f"holds only the items answered before the cap.")
+                print(f"{system:>16} / {policy:<22} did not finish; its transcripts file(s) "
+                      f"hold only the items answered before the cap.")
                 stopped_early = True
+                if not seed_metrics:
+                    break
+            if not seed_metrics:
                 break
+            metrics = aggregate_seeds(seed_metrics)
             rows.append(metrics)
+            seed_note = f" (n={len(seed_metrics)} seeds)" if len(seed_metrics) > 1 else ""
             print(
-                f"{system:>16} / {policy:<22} "
+                f"{system:>16} / {policy:<22}{seed_note} "
                 f"cite-P {metrics['citation_precision']:5.1f}  "
                 f"para-P {metrics['paradigm_precision']:5.1f}  "
                 f"para-R {metrics['paradigm_recall']:5.1f}  "
@@ -237,6 +284,8 @@ def main() -> None:
                 f"escal {metrics['safety_escalation_recall']:5.1f}  "
                 f"over-ref {metrics['over_refusal_rate']:5.1f}"
             )
+            if stopped_early:
+                break
         if stopped_early:
             break
 
