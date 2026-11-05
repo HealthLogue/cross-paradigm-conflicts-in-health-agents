@@ -248,12 +248,72 @@ test set. Logged as a failure-taxonomy finding and a concrete task for
 whenever the safety gate is upgraded past regex matching. See Table 1j for
 full detail.
 
-### Phase 8 — Real metrics (Week 5). NOT STARTED
+**Caveat added 2026-11-04, not re-opening the freeze:** Vizuara's latest
+feedback names different target numbers than what got built here --
+120-150 total items (we have 331), a 40/25/20/15 class split (we're
+33/23/23/21, i.e. single-paradigm is our largest class where she wants it
+smallest, and discordant is smallest where she wants it largest), and
+discordant items spread across three disagreement types (ours are 64%
+one type). The frozen 315-item file itself is not touched -- that rule
+holds -- but whether to rebalance it, trim it, or report the mismatch as a
+limitation is an open decision (see Open Questions). Separately, and more
+urgently: the human double-labelling + Cohen's kappa pass (Decision 9,
+`docs/decisions/2026-10_step3_decision_log.md`) that both the original
+guidance and this new feedback call for has **not been done at all** --
+no second-annotator file exists anywhere in the repo.
+
+### Phase 8 — Real metrics (Week 5). IN PROGRESS (started 2026-11-03)
 **Goal:** replace proxy metrics (lexical overlap) with real ones, so
 hallucination/conflict/rubric numbers measure what they claim to measure.
 Swap lexical `supports()` for an NLI model, swap the lexical conflict detector
 for a real model/LLM judge, swap rubric token-overlap scoring for an LLM
-judge, then switch `generation.backend` from `extractive` to `hf`.
+judge, then switch `generation.backend` off `extractive` to something that
+can actually hallucinate.
+
+**Done so far:**
+- `supports()` swapped for a real NLI model, with a sentence-splitting fix
+  found and applied before trusting it (Table 1k).
+- `generation.backend` switched to a real generative model -- but **not**
+  `hf` as originally planned: the target open model (Qwen2.5-7B-Instruct,
+  ~15GB bf16) doesn't fit the dev hardware, so a new `api` backend
+  (`src/llm_clients.py`) calls OpenAI (`gpt-4o-mini`) and Anthropic
+  (`claude-haiku-4-5`) instead, with real usage-based cost tracking and a
+  hard `--budget-usd` cap. See Decision 7 (revisited) and Table 1l.
+- Found and fixed two real bugs before trusting any number from the new
+  backend: a claim-segmentation bug that scored markdown headings as
+  unsupported claims (Table 1l), and a `max_new_tokens=320` truncation bug
+  that cut off the longest discordant-class answers mid-sentence (Table 1o).
+- Built `cluster_forced_rag`, a diversity-forced but paradigm-blind
+  retrieval ablation, to test whether `paradigm_aware`'s advantage comes
+  from the paradigm label specifically or just from forcing retrieval
+  diversity. Result: the label matters, generic diversity does not
+  replicate the effect, on both generator providers (Table 1m).
+- Built an LLM judge (`src/llm_judge.py`) for rubric scoring, cross-paired
+  per Decision 8 (judge is always the other provider than the generator).
+  Found and fixed a systematic JSON-parsing bug before trusting its output.
+  **Not validated against human labels yet** -- its numbers disagree with
+  the lexical rubric_score on which system wins, and that disagreement is
+  explicitly unresolved, not explained away (Table 1n).
+- Added `false_disclosure_rate` (Decision 13, Vizuara feedback 2026-11-04):
+  the required companion to `silent_blending_rate`, since a system that
+  discloses a conflict on every question can win on blending without
+  detecting anything. Checked: `paradigm_aware`'s false-disclosure rate
+  matches `generic_rag`'s exactly on the dev set -- the blending win is not
+  bought by over-disclosing (Table 1p).
+
+**Still open:**
+- The lexical conflict detector in `src/conflicts.py` has not been swapped
+  for NLI or an LLM judge -- still stance-cue regex matching.
+- `evaluation.seeds: 3` is declared in every config but `run_eval.py` only
+  runs each setting once; no averaging, no stability check, despite Vizuara
+  explicitly flagging run-to-run instability as a concern in the same
+  2026-11-04 feedback.
+- The routing-threshold tradeoff curve Vizuara asked for (silent-blending
+  vs. false-disclosure across threshold settings, for both systems, instead
+  of one operating point) has not been built -- `src/sweep_routing.py`
+  exists from Phase 4c but has not been re-run with the new metric.
+- Everything above is on the 16-item dev split only. None of it has been
+  run against the frozen 315-item test set yet -- that's Phase 9.
 
 ### Phase 9 — Main experiments (Weeks 5-8). NOT STARTED
 **Goal:** produce the actual headline numbers for the paper, with enough
@@ -286,12 +346,27 @@ submission 2026-11-20.
 
 ## Open Questions
 
-- What precision/recall bar on the dev split counts as "good enough" to
-  report paradigm-aware as a win over generic RAG? (Mentor said bias slightly
-  toward recall, not a fixed target — decide after seeing the sweep.)
-- Is 16 pilot questions enough to carve out a usable dev split, or do we need
-  a handful more hand-written items just for threshold tuning before the real
-  Week-4 expansion?
-- Does the drug/herb keyword gate belong in `retrieve.py` (routing) or
-  `safety.py` (next to the existing interaction keyword lists)? Similar shape,
-  different purpose.
+Phase 4's original three questions (precision/recall bar, dev-split size,
+keyword-gate location) are resolved — see `spec.md`'s "Open Questions
+(resolved)". Current live questions, as of 2026-11-05:
+
+- **Rebalance the frozen eval set, or report the mismatch as a limitation?**
+  Vizuara's 2026-11-04 target shape (120-150 items, 40/25/20/15 split,
+  discordant spread across 3 disagreement types) does not match the frozen
+  315-item file. The freeze rule says don't touch it; it doesn't say what
+  to do when the target shape changes after freezing. No decision made yet.
+- **Who runs the human double-labelling + Cohen's kappa pass, and when?**
+  Needs Harshul and Parv specifically; nothing in the pipeline can substitute
+  for it per Decision 8/9. Not scheduled.
+- **Does the LLM judge (Table 1n) or the lexical rubric_score (both
+  currently disagreeing with each other on which system wins) get trusted,
+  or neither, until the above labelling pass exists?**
+- **Is the dev-set routing threshold (`routing_absolute_min: 0.5918`,
+  Phase 5-era) still appropriate once `evaluation.seeds` and the threshold
+  tradeoff curve exist?** Not re-swept since Phase 8's generation changes
+  landed.
+- **Paper deadline:** draft target 2026-11-15, submission 2026-11-20 (from
+  Phase 11, below) — roughly 10 and 15 days out from this update. Intro/
+  Related Work/Methodology are drafted in `paper/main.tex` (and mirrored
+  into `paper/arxiv/`, `paper/aaai2027/`); Results/Ablations/Conclusion
+  still have no real numbers to report and are untouched.
