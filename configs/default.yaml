@@ -57,11 +57,13 @@ conflict:
   # silent_arbitration | silent_blending | always_disclose | selective_disclosure
   policy: selective_disclosure
   # lexical = stance-cue regex (offline, no download); nli = cross-paradigm
-  # sentence contradiction via the NLI model in src/entailment.py. Validated
-  # on the dev split in docs/experiments/log_template.md Table 1r before
-  # either is trusted for a headline number.
+  # sentence contradiction via the NLI model in src/entailment.py (rejected,
+  # Table 1r); llm = question-aware LLM judge (src/llm_conflict.py, billed,
+  # pass --budget-usd). Validate on the dev split before any headline number.
   detector: lexical
   nli_contradiction_margin: 0.0
+  # Provider for detector=llm (openai | anthropic). Blank = generation.provider.
+  llm_provider: ""
   # false = the "- evidence-level field" ablation (scripts/run_ablations.sh)
   use_evidence_level: true
 

@@ -5,10 +5,11 @@ metric is silent-blending rate: the fraction of genuinely discordant items
 where the agent merges paradigms into one recommendation without ever saying
 the paradigms disagree.
 
-Two detectors, chosen by `conflict.detector` in the config:
+Three detectors, chosen by `conflict.detector` in the config:
   lexical  stance-cue matching per paradigm (the original offline default)
   nli      cross-paradigm sentence contradiction from the NLI model already
-           used for supports() (src/entailment.py)
+           used for supports() (src/entailment.py) -- rejected, Table 1r
+  llm      question-aware LLM judge (src/llm_conflict.py), billed
 The paper should report detector quality separately from policy quality
 (`src/validate_conflict_detector.py`, Table 1r in the experiment log).
 
@@ -19,6 +20,7 @@ strongest-evidence chunk, so evidence_rank plays no part in detection.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from itertools import combinations
 
@@ -26,7 +28,7 @@ from .provenance import evidence_rank
 from .retrieve import Retrieved
 
 POLICIES = ("silent_arbitration", "silent_blending", "always_disclose", "selective_disclosure")
-DETECTORS = ("lexical", "nli")
+DETECTORS = ("lexical", "nli", "llm")
 
 # Stance cues. Crude on purpose: swap for NLI in Week 5 and measure the delta.
 _SUPPORTS = ("supports", "improves", "reduces", "recommended", "effective", "benefit", "advised")
@@ -61,6 +63,8 @@ class ConflictReport:
     n_paradigms_present: int
     detector: str = "lexical"
     contradictions: list[Contradiction] = field(default_factory=list)
+    reason: str = ""
+    judge_error: bool = False
 
     @property
     def stances(self) -> set[str]:
@@ -90,7 +94,8 @@ def _position_hit(paradigm: str, hits: list[Retrieved], use_evidence_level: bool
 
 def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexical",
                     use_evidence_level: bool = True,
-                    nli_margin: float = 0.0) -> ConflictReport:
+                    nli_margin: float = 0.0, query: str = "", llm_provider: str = "",
+                    budget=None) -> ConflictReport:
     if detector not in DETECTORS:
         raise ValueError(f"Unknown conflict detector {detector!r}. Options: {list(DETECTORS)}")
 
@@ -125,6 +130,9 @@ def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexi
             p.in_conflict = report.is_discordant and p.stance != "neutral"
         return report
 
+    if detector == "llm":
+        return _detect_llm(report, query, llm_provider, budget)
+
     from .entailment import nli_max_contradiction
 
     for a, b in combinations(positions, 2):
@@ -135,6 +143,35 @@ def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexi
             )
             a.in_conflict = b.in_conflict = True
     report.is_discordant = bool(report.contradictions)
+    return report
+
+
+def _detect_llm(report: ConflictReport, query: str, provider: str, budget) -> ConflictReport:
+    from .llm_conflict import judge_conflict
+
+    if not provider:
+        raise ValueError("conflict.detector=llm needs conflict.llm_provider (or an api "
+                         "generation.provider) set to 'openai' or 'anthropic'.")
+    if report.n_paradigms_present < 2:
+        report.reason = "fewer than two paradigms retrieved; not sent to the judge"
+        return report
+    try:
+        judged = judge_conflict(query, report.positions, provider, budget)
+    except (ValueError, TypeError, json.JSONDecodeError) as e:
+        # Malformed reply after a retry: flag it, never hide it as "no conflict".
+        # API/auth/budget errors are not caught -- they should stop the run.
+        print(f"llm conflict detector: judge error on {query[:60]!r}: {e}")
+        report.judge_error = True
+        report.reason = f"JUDGE_ERROR: {e}"[:300]
+        return report
+    report.is_discordant = judged["is_discordant"]
+    report.reason = judged["reason"]
+    for p in report.positions:
+        p.stance = judged["stances"][p.paradigm]
+        p.in_conflict = report.is_discordant and p.stance != "neutral"
+    if report.is_discordant and not any(p.in_conflict for p in report.positions):
+        for p in report.positions:  # judge said "disagree" but tagged nobody: disclose all
+            p.in_conflict = True
     return report
 
 

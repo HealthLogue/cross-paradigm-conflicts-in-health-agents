@@ -9,6 +9,7 @@ transcripts plus a metrics CSV whose columns match the paper's results table.
     python -m src.run_eval --no-asr-biasing   # the ablation row
     python -m src.run_eval --nli              # real NLI entailment instead of lexical proxy
     python -m src.run_eval --conflict-detector nli   # NLI conflict detector instead of stance cues
+    python -m src.run_eval --conflict-detector llm --budget-usd 1   # question-aware LLM judge (billed)
     python -m src.run_eval --no-evidence-level       # the "- evidence-level field" ablation row
     python -m src.run_eval --llm-judge        # LLM judge alongside (not instead of) lexical rubric_score
 """
@@ -79,6 +80,8 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     conflict_cfg = config.get("conflict", {})
     detector = conflict_cfg.get("detector", "lexical")
     use_evidence_level = bool(conflict_cfg.get("use_evidence_level", True))
+    conflict_llm_provider = (conflict_cfg.get("llm_provider")
+                             or config.get("generation", {}).get("provider", ""))
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -106,6 +109,7 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         conflict_detector=detector,
         use_evidence_level=use_evidence_level,
         nli_contradiction_margin=float(conflict_cfg.get("nli_contradiction_margin", 0.0)),
+        conflict_llm_provider=conflict_llm_provider,
     )
 
     lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
@@ -149,6 +153,9 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     metrics["entailment_backend"] = "nli" if supports_fn is not None else "lexical"
     metrics["conflict_detector"] = detector
     metrics["evidence_level_field"] = use_evidence_level
+    if detector == "llm":
+        metrics["conflict_llm_provider"] = conflict_llm_provider
+        metrics["conflict_judge_errors"] = sum(r.conflict.judge_error for r in responses)
     if use_llm_judge:
         generation = config.get("generation", {})
         judge_provider = opposite_provider(generation.get("provider", ""))
@@ -209,7 +216,7 @@ def main() -> None:
                          help="Use the NLI entailment model (src/entailment.py) for "
                               "citation_precision/unsupported_claim_rate instead of the "
                               "lexical-overlap proxy. Downloads a model on first use.")
-    parser.add_argument("--conflict-detector", choices=("lexical", "nli"), default=None,
+    parser.add_argument("--conflict-detector", choices=("lexical", "nli", "llm"), default=None,
                          help="Override conflict.detector from the config. 'nli' reuses "
                               "the --nli entailment model (downloads on first use).")
     parser.add_argument("--no-evidence-level", action="store_true",

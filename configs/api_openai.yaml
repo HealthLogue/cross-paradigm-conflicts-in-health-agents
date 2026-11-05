@@ -35,6 +35,8 @@ conflict:
   # either is trusted for a headline number.
   detector: lexical
   nli_contradiction_margin: 0.0
+  # Provider for detector=llm (openai | anthropic). Blank = generation.provider.
+  llm_provider: ""
   # false = the "- evidence-level field" ablation (scripts/run_ablations.sh)
   use_evidence_level: true
 

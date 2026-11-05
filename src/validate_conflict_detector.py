@@ -13,6 +13,7 @@ disagreement or an artefact. Dev split only: never point this at the frozen
 test set to choose a detector or margin.
 
     python -m src.validate_conflict_detector --config configs/default.yaml
+    python -m src.validate_conflict_detector --detectors llm --llm-provider anthropic --budget-usd 1
 """
 
 from __future__ import annotations
@@ -24,13 +25,14 @@ from pathlib import Path
 from .agent import CrossParadigmAgent
 from .asr import load_lexicon, transcribe
 from .build_evalset import load_evalset
-from .conflicts import detect_conflict
+from .conflicts import DETECTORS, detect_conflict
+from .llm_clients import BudgetTracker
 from .metrics import conflict_detection_f1, false_disclosure_rate, silent_blending_rate
 from .provenance import load_corpus
 from .retrieve import Retrieved, build_retriever
 from .run_eval import load_config
 
-VARIANTS = [("lexical", True), ("nli", True), ("lexical", False), ("nli", False)]
+DEFAULT_DETECTORS = ["lexical", "nli"]
 
 
 def _gold_retrieved(item: dict, chunk_index: dict) -> dict[str, list[Retrieved]]:
@@ -51,6 +53,9 @@ def _confusion(preds: list[bool], items: list[dict]) -> dict:
 
 
 def _top_contradiction(report) -> dict:
+    if report.detector == "llm":
+        return {"llm_reason": report.reason, "llm_judge_error": int(report.judge_error),
+                "llm_stances": ";".join(f"{p.paradigm}={p.stance}" for p in report.positions)}
     if not report.contradictions:
         return {"nli_pair": "", "nli_margin": "", "nli_premise": "", "nli_hypothesis": ""}
     c = max(report.contradictions, key=lambda c: c.margin)
@@ -62,11 +67,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Validate conflict detectors on the dev split.")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--out", default="results/conflict_detector_validation")
+    parser.add_argument("--detectors", nargs="+", choices=DETECTORS, default=DEFAULT_DETECTORS)
+    parser.add_argument("--llm-provider", choices=("openai", "anthropic"), default=None,
+                        help="Provider for --detectors llm (default: conflict.llm_provider).")
+    parser.add_argument("--budget-usd", type=float, default=None,
+                        help="Hard spend cap for the llm detector (always set it).")
     args = parser.parse_args()
 
     config = load_config(args.config)
     data, retrieval = config.get("data", {}), config.get("retrieval", {})
     margin = float(config.get("conflict", {}).get("nli_contradiction_margin", 0.0))
+    llm_provider = args.llm_provider or config.get("conflict", {}).get("llm_provider", "")
+    budget = BudgetTracker(args.budget_usd) if args.budget_usd is not None else None
+    variants = [(d, ev) for ev in (True, False) for d in args.detectors]
     chunks = load_corpus(data.get("corpus", "data/corpus.jsonl"))
     items = load_evalset(data.get("questions", "data/questions.jsonl"))
     chunk_index = {c.chunk_id: c for c in chunks}
@@ -81,16 +94,17 @@ def main() -> None:
     summary, per_item = [], {i["id"]: {"item_id": i["id"], "agreement_label": i["agreement_label"]}
                              for i in items}
 
-    for detector, use_evidence in VARIANTS:
+    for detector, use_evidence in variants:
         name = detector + ("" if use_evidence else "_noevidence")
-        reports = [detect_conflict(_gold_retrieved(i, chunk_index), detector, use_evidence, margin)
+        reports = [detect_conflict(_gold_retrieved(i, chunk_index), detector, use_evidence, margin,
+                                   query=i["query"], llm_provider=llm_provider, budget=budget)
                    for i in items]
         summary.append({"setting": "gold_chunks", "system": "-", "detector": detector,
                         "evidence_level_field": use_evidence,
                         **_confusion([r.is_discordant for r in reports], items)})
         for item, report in zip(items, reports):
             per_item[item["id"]][f"gold_{name}"] = int(report.is_discordant)
-            if detector == "nli" and use_evidence:
+            if detector in ("nli", "llm") and use_evidence:
                 per_item[item["id"]].update(
                     {f"gold_{k}": v for k, v in _top_contradiction(report).items()})
 
@@ -105,7 +119,8 @@ def main() -> None:
                 retriever, policy="selective_disclosure", generator="extractive",
                 k_per_paradigm=int(retrieval.get("k_per_paradigm", 2)), use_safety_gate=False,
                 conflict_detector=detector, use_evidence_level=use_evidence,
-                nli_contradiction_margin=margin,
+                nli_contradiction_margin=margin, conflict_llm_provider=llm_provider,
+                budget=budget,
             )
             responses = [agent.answer(i["query"], t) for i, t in zip(items, transcripts)]
             f1 = conflict_detection_f1(responses, items)
@@ -119,7 +134,7 @@ def main() -> None:
             assert round(f1["f1"], 1) == summary[-1]["conflict_detection_f1"]
             for item, r in zip(items, responses):
                 per_item[item["id"]][f"{system}_{name}"] = int(r.conflict.is_discordant)
-                if detector == "nli" and use_evidence and system == "paradigm_aware":
+                if detector in ("nli", "llm") and use_evidence and system == "paradigm_aware":
                     per_item[item["id"]].update(
                         {f"pipeline_{k}": v for k, v in _top_contradiction(r.conflict).items()})
 
@@ -127,21 +142,24 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     columns = ["setting", "system", "detector", "evidence_level_field", "tp", "fp", "fn",
                "conflict_detection_f1", "silent_blending_rate", "false_disclosure_rate"]
-    with (out / "summary.csv").open("w", newline="", encoding="utf-8") as fh:
+    suffix = "" if args.detectors == DEFAULT_DETECTORS else "_" + "_".join(args.detectors)
+    with (out / f"summary{suffix}.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=columns, restval="")
         writer.writeheader()
         writer.writerows(summary)
     rows = list(per_item.values())
     fields = list(dict.fromkeys(k for r in rows for k in r))
-    with (out / "per_item.csv").open("w", newline="", encoding="utf-8") as fh:
+    with (out / f"per_item{suffix}.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fields, restval="")
         writer.writeheader()
         writer.writerows(rows)
 
     for row in summary:
         print("  ".join(f"{k}={row.get(k, '')}" for k in columns))
-    print(f"\nWrote {out}/summary.csv and {out}/per_item.csv -- read the NLI sentence "
-          f"pairs in per_item.csv before trusting any detector's F1.")
+    if budget is not None:
+        print(f"\nAPI spend: ${budget.spent_usd:.4f} across {budget.calls} calls.")
+    print(f"\nWrote {out}/summary{suffix}.csv and {out}/per_item{suffix}.csv -- read what each "
+          f"detector fired on (NLI sentence pairs, LLM reasons) before trusting its F1.")
 
 
 if __name__ == "__main__":
