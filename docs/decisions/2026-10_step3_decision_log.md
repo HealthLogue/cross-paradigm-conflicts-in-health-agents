@@ -332,6 +332,7 @@ These weren't in the original plan. They're needed because the target is now a m
 | 10 | Question source / ethics | ✅ Guidance received | Write questions ourselves, inspired by patterns but using no real HealthLogue user text | Avoid using real user data in this study | Vizuara Research | 2026-10-20 |
 | 11 | Release plan + licences | ✅ Guidance received | Release questions, provenance, links, and code; release source text only where the licence permits | Reproducibility without violating source terms | Vizuara Research | 2026-10-20 |
 | 12 | Authors, order, roles | 🟡 Open | No authorship decision included in the reply | Agree roles and order with collaborators before manuscript submission | Pending team discussion | |
+| 13 | `silent_blending_rate` can be gamed by over-disclosing | ✅ Fixed | Added `false_disclosure_rate()` (`src/metrics.py`) -- % of concordant/single-paradigm items where the system discloses a conflict that isn't there. Always reported next to `silent_blending_rate`. Checked on dev set: `paradigm_aware`'s false-disclosure rate (33.3%) is identical to `generic_rag`'s -- the silent-blending win is not bought by over-disclosing | A system that discloses on every question can score 0 on silent-blending without detecting anything; reporting the two together closes that loophole | Vizuara Research feedback | 2026-11-04 |
 
 **Meeting notes:**
 

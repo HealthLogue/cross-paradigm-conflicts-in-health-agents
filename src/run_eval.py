@@ -233,6 +233,7 @@ def main() -> None:
                 f"para-R {metrics['paradigm_recall']:5.1f}  "
                 f"unsup {metrics['unsupported_claim_rate']:5.1f}  "
                 f"blend {metrics['silent_blending_rate']:5.1f}  "
+                f"false-disc {metrics['false_disclosure_rate']:5.1f}  "
                 f"escal {metrics['safety_escalation_recall']:5.1f}  "
                 f"over-ref {metrics['over_refusal_rate']:5.1f}"
             )

@@ -747,6 +747,50 @@ whenever `max_new_tokens`, `k_per_paradigm`, or the prompt changes.
 
 ---
 
+## Table 1p: `false_disclosure_rate` -- checking whether the silent-blending win is gameable (2026-11-04)
+
+**Why.** Mentor feedback (Vizuara, 2026-11-04, see
+`docs/decisions/2026-10_step3_decision_log.md`) on an earlier (Phase 4b/4c,
+TF-IDF-era) threshold sweep: a system that discloses a conflict on *every*
+question can never be caught "silently blending," so `silent_blending_rate`
+alone is gameable by over-disclosing rather than by detecting conflict. The
+required fix is to always report it next to a false-disclosure rate --
+how often the system claims a conflict on a concordant/single-paradigm item
+where the gold label says there isn't one.
+
+**What was built.** `false_disclosure_rate()` in `src/metrics.py`: % of
+items with `agreement_label` in `{concordant, single}` where
+`policy_decision["disclose"]` is true. Same gold-label field and same
+`disclose` signal `silent_blending_rate` already uses, so the two are
+directly comparable. Added to `compute_all()` and to `run_eval.py`'s
+per-system print line, always next to `blend`.
+
+**Result**, 16-item dev set, both generator providers (identical on both):
+
+| System | Silent blending ↓ | False disclosure ↓ |
+|---|---|---|
+| generic_rag | 100.0 | 33.3 |
+| cluster_forced_rag | 100.0 | 55.6 |
+| **paradigm_aware** | **71.4** | 33.3 |
+
+**Reading it.** `paradigm_aware`'s false-disclosure rate is *identical* to
+`generic_rag`'s (33.3%) -- its silent-blending win is not bought by
+over-disclosing more often than the baseline. This is the check Vizuara's
+feedback asked for, and it comes out clean: the win survives the gaming
+test, at least on this dev set. `cluster_forced_rag` is notably worse on
+both axes at once (100.0 blend, 55.6 false-disclosure) -- not just failing
+to help (Table 1m), but actively over-disclosing more than either real
+system, a new data point against "generic diversity is enough."
+
+**Caveat, directly from the same feedback:** this is 9 non-discordant items
+out of 16 -- one flipped answer moves this number by roughly 11 points.
+Exactly the small-sample instability Vizuara's note warns about; don't
+read a stable pattern into this until the frozen 315-item test split is
+used, and even then report seeds (still an open gap -- `run_eval.py` does
+not yet loop over `evaluation.seeds: 3`).
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

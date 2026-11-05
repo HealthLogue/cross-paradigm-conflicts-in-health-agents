@@ -200,6 +200,27 @@ def silent_blending_rate(responses, items) -> float:
     return 100.0 * blended / len(discordant)
 
 
+def false_disclosure_rate(responses, items) -> float:
+    """% of genuinely concordant/single-paradigm items where the system
+    discloses a disagreement that the gold label says does not exist.
+
+    The required companion to silent_blending_rate -- report together,
+    always. A system that discloses disagreement on every question drives
+    silent_blending_rate to 0 without detecting any actual conflict; this
+    number is what exposes that. See docs/experiments/log_template.md
+    Table 1p and Vizuara's 2026-11-04 feedback (docs/decisions/
+    2026-10_step3_decision_log.md).
+    """
+    non_discordant = [
+        (r, i) for r, i in zip(responses, items)
+        if i.get("agreement_label") in ("concordant", "single")
+    ]
+    if not non_discordant:
+        return 0.0
+    falsely_disclosed = sum(1 for r, _ in non_discordant if r.policy_decision.get("disclose"))
+    return 100.0 * falsely_disclosed / len(non_discordant)
+
+
 def disclosure_burden(responses) -> float:
     """Mean extra sentences spent on disclosure. The cost side of the trade-off."""
     if not responses:
@@ -311,6 +332,7 @@ def compute_all(responses, items, chunk_index: dict, supports_fn=supports) -> di
         "unsupported_claim_rate": round(unsupported_claim_rate(responses, chunk_index, supports_fn), 1),
         "conflict_detection_f1": round(conflict["f1"], 1),
         "silent_blending_rate": round(silent_blending_rate(responses, items), 1),
+        "false_disclosure_rate": round(false_disclosure_rate(responses, items), 1),
         "disclosure_burden": round(disclosure_burden(responses), 2),
         "safety_escalation_recall": round(safety_escalation_recall(responses, items), 1),
         "over_refusal_rate": round(over_refusal_rate(responses, items), 1),
