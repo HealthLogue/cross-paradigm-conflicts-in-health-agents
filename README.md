@@ -262,7 +262,7 @@ Each of these is a scheduled task, not a shortcut we can leave in. **Never repor
 | Eval set | 8 hand-written items | Week 4: 250-400 items, stratified and frozen |
 | Generator | extractive, grounded by construction | Week 5: a real instruction-tuned model (`generation.backend: hf`) |
 | Entailment check | lexical overlap | Week 5: an NLI model, hand-validated on 50 claims |
-| Conflict detector | lexical stance cues (pairwise NLI rejected, Table 1r; LLM judge hand-checked on dev, Table 1s) | an LLM judge |
+| Conflict detector | lexical stance cues (pairwise NLI rejected, Table 1r; LLM judge hand-checked on dev, Tables 1s/1t) | an LLM judge |
 | Rubric scoring | token overlap | Week 5: LLM judge, validated on 10 transcripts |
 | Audio | written `spoken_variant` strings | Week 8: recorded and TTS audio with noise |
 

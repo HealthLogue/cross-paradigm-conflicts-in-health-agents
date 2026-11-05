@@ -320,11 +320,14 @@ can actually hallucinate.
   the default and remains a proxy. A question-aware LLM judge
   (`conflict.detector: llm`, `src/llm_conflict.py`, kit prompt
   `prompts/conflict_check.txt`) was run on the dev split and hand-checked
-  (Table 1s): 0 false alarms and mostly correct reasons, but it misses
-  `mechanism_differs` / `evidence_level_gap` items because the prompt
-  defines conflict as incompatible actions. Open decision: which
-  definition of "conflict" the paper uses (prompt and labels must agree)
-  before it can replace `lexical`.
+  (Table 1s): 0 false alarms, but it missed `mechanism_differs` /
+  `evidence_level_gap` items because the kit prompt only counted
+  incompatible actions. Decision (2026-11-05): the paper counts all three
+  types as conflict. Prompt v3 uses them (Table 1t, tuned on dev only,
+  tuning stopped): gold F1 54.5 (lexical 16.7), `paradigm_aware` 0 FP,
+  every flag has a correct reason; recall ~3/7, limited by retrieved text.
+  Open decision: switch the Phase 9 detector to `llm` (v3). `lexical` stays
+  the default until agreed.
 - The current configured `routing_absolute_min: 0.5918` is not the best
   point found by the re-swept grid (`0.6619` strictly dominates it on both
   axes, Table 1q) -- not yet re-picked and updated in the configs.

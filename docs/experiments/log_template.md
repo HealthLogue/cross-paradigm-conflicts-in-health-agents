@@ -993,6 +993,104 @@ pipeline).**
 
 ---
 
+## Table 1t: conflict detector -- LLM judge with the eval set's conflict definition (prompt v2, v3), hand-validated (2026-11-05)
+
+**Why.** Table 1s showed the kit prompt (v1) only counts *incompatible
+actions*, while the eval set's `agreement_label: discordant` also covers
+`mechanism_differs` and `evidence_level_gap`. Team decision (Harshul,
+2026-11-05): the paper counts all three as conflict. So the prompt was
+rewritten to use the same three types, and now also returns a
+`conflict_type` (logged in transcripts and the per-item CSV).
+
+**Prompt versions** (`prompts/conflict_check.txt`; every version is in git):
+- v1 (`ca97da4`): kit prompt, incompatible actions only (Table 1s).
+- v2 (`d031a9e`): the three types; conflict needs two paradigms that both
+  take a position.
+- v3 (`f705ab1`): two fixes for v2's false alarms. (a) Stance is relative
+  to the exact action asked about, not the topic. (b) An evidence gap needs
+  different *conclusions*; same advice with different evidence strength is
+  not a conflict.
+
+Both tuned on the 16-item dev split only. **Tuning stopped at v3**: with
+7 discordant items, more rounds would fit the prompt to these items. The
+dev F1 below is therefore optimistic (the prompt was picked on it); the
+frozen test set gives the honest number.
+
+Same judge (anthropic `claude-haiku-4-5`), same command with
+`--out results/conflict_detector_validation_v{2,3}`. v2: 78 calls, $0.17.
+v3: 78 calls, $0.17. 0 judge errors in both.
+
+| Prompt | Setting | System | Evidence level | TP | FP | FN | Conflict F1 | Blend ↓ | False-disc ↓ |
+|---|---|---|---|---|---|---|---|---|---|
+| v1 | gold chunks | - | on | 2 | 0 | 5 | 44.4 | | |
+| v1 | pipeline | generic_rag | on | 2 | 0 | 5 | 44.4 | 71.4 | 0.0 |
+| v1 | pipeline | paradigm_aware | on | 3 | 0 | 4 | 60.0 | 57.1 | 0.0 |
+| v2 | gold chunks | - | on | 3 | 3 | 4 | 46.2 | | |
+| v2 | pipeline | generic_rag | on | 2 | 0 | 5 | 44.4 | 71.4 | 0.0 |
+| v2 | pipeline | paradigm_aware | on | 4 | 1 | 3 | 66.7 | 42.9 | 11.1 |
+| v2 | gold chunks | - | off | 3 | 3 | 4 | 46.2 | | |
+| v2 | pipeline | generic_rag | off | 3 | 0 | 4 | 60.0 | 57.1 | 0.0 |
+| v2 | pipeline | paradigm_aware | off | 4 | 1 | 3 | 66.7 | 42.9 | 11.1 |
+| **v3** | gold chunks | - | on | 3 | 1 | 4 | 54.5 | | |
+| **v3** | pipeline | generic_rag | on | 1 | 0 | 6 | 25.0 | 85.7 | 0.0 |
+| **v3** | pipeline | paradigm_aware | on | 3 | 0 | 4 | 60.0 | 57.1 | 0.0 |
+| **v3** | gold chunks | - | off | 3 | 1 | 4 | 54.5 | | |
+| **v3** | pipeline | generic_rag | off | 2 | 0 | 5 | 44.4 | 71.4 | 0.0 |
+| **v3** | pipeline | paradigm_aware | off | 3 | 1 | 4 | 54.5 | 57.1 | 11.1 |
+
+For comparison (Table 1r): lexical gold 1/4/6 (F1 16.7), lexical
+`paradigm_aware` 2/3/5 (33.3, blend 71.4, false-disc 33.3).
+
+**Hand validation (every reason read, gold + pipeline, v2 and v3).**
+- **v2 false alarms, two causes.** (1) *Same advice, different evidence*:
+  q004 (back pain) and q008 (stress) are concordant, yet the judge called
+  them `evidence_level_gap` because one side's evidence is weaker, against
+  the prompt's own "different conclusions" rule. (2) *Wrong polarity*: q013
+  (stop BP tablets, switch to herbs) -- both sources say do not stop, but the
+  judge scored allopathic SUPPORTS (continuing) vs. Ayurveda OPPOSES
+  (stopping). v3 targets exactly these two.
+- **v3 fixed q008 and q013** (both now "compatible / both oppose"). **q004
+  gold is still a false alarm**: for "rest or keep moving?" it scores
+  allopathic OPPOSES (bed rest) and fitness SUPPORTS (exercise) although
+  both say keep moving. Either/or questions remain a polarity weak spot.
+  No false alarm in the `paradigm_aware` pipeline with the evidence field
+  on; one (q008) with it off.
+- **v3 flags are all genuine.** Gold and `paradigm_aware` TPs are q009
+  (`evidence_level_gap`: guideline vs. small pilot trials, opposite
+  advice), q015 and q016 (`mechanism_differs`: symptom management vs.
+  constitutional rasayana; NSAIDs/exercise vs. Ayurvedic formulations). The
+  reasons match the labels. q016 is labelled `recommendation_conflicts`;
+  the judge calls it `mechanism_differs` -- the flag is right, the type is
+  arguable.
+- **What v3 still misses (4 gold FNs).**
+  q007: structural, gold has only an Ayurveda chunk.
+  q011: only Ayurveda takes a position in the retrieved text (allopathic
+  chunk neutral), so by the prompt's rule there is nothing to compare. The
+  label's "conflict" is not visible in the gold chunks.
+  q001: the gold Ayurveda chunk describes traditional use without a stance
+  on the drug interaction. In the pipeline, v1/v2 flagged it, v3 says both
+  sides warn against the combination -- a defensible reading.
+  q014 (`mechanism_differs`): the judge reads CBT / activity / dinacharya
+  as complementary. This is the borderline case of the definition.
+  So 3 of 4 misses come from what the retrieved text says, not from the
+  judge breaking its prompt.
+- **Generic RAG v3 = 1 TP** (q016 only; q001 dropped, see above).
+
+**Reading it.**
+- v3 is the best detector so far: on gold chunks F1 54.5 vs. 16.7 lexical,
+  1 FP vs. 4; on `paradigm_aware` 0 FP vs. 3, and every flag has a correct
+  reason. It now finds the `mechanism_differs` items v1 missed.
+- Recall is still about 3/7, limited mainly by the retrieved text. Expect
+  the frozen-set F1 to be lower than this dev number (prompt chosen on dev).
+- Recommendation: use `llm` with prompt v3 as the Phase 9 detector, and
+  report the lexical row next to it. This is a team decision because it
+  changes what `conflict_detection_f1`, `silent_blending_rate` and
+  `false_disclosure_rate` are computed from. `lexical` stays the config
+  default until that is agreed.
+- n=16 (7 discordant): one item moves F1 by ~10 points.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

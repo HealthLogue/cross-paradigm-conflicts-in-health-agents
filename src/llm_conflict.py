@@ -6,7 +6,7 @@ B recommends not-X"), and a model that never sees the question fires on
 off-topic sentence pairs instead. This one gets the question plus each
 paradigm's position chunk, via `prompts/conflict_check.txt` (kept out of
 code so prompt edits stay clean diffs -- docs/PROMPTS.md). v2 of the prompt
-uses the eval set's disagreement taxonomy (Table 1t); v1, the kit prompt
+uses the eval set's disagreement taxonomy (v3, Table 1t); v1, the kit prompt
 ("incompatible actions" only), is Table 1s.
 
 Billed and NOT validated by default: hand-check its `reason` strings on the

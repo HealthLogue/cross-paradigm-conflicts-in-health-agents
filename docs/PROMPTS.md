@@ -5,7 +5,7 @@
 | File | Used by | Status |
 |---|---|---|
 | `ground_cite.txt` | `GROUNDING_PROMPT` in `src/agent.py` (`generation.backend: hf`) | Identical to the string in code. Edit both together |
-| `conflict_check.txt` | `conflict.detector: llm` (`src/llm_conflict.py`), read from this file at run time | Run on dev, hand-checked (Table 1s); definition of conflict still open |
+| `conflict_check.txt` | `conflict.detector: llm` (`src/llm_conflict.py`), read from this file at run time | v3: uses the eval set's three conflict types; tuned and hand-checked on dev only (Tables 1s, 1t) |
 | `safety_gate.txt` | Week 5 LLM replacement for the regex gate in `src/safety.py` | Not wired yet |
 
 These come from the Vizuara kit. They are kept out of code so prompt changes
