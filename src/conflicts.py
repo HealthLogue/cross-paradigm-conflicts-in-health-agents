@@ -64,6 +64,7 @@ class ConflictReport:
     detector: str = "lexical"
     contradictions: list[Contradiction] = field(default_factory=list)
     reason: str = ""
+    conflict_type: str = ""
     judge_error: bool = False
 
     @property
@@ -166,6 +167,7 @@ def _detect_llm(report: ConflictReport, query: str, provider: str, budget) -> Co
         return report
     report.is_discordant = judged["is_discordant"]
     report.reason = judged["reason"]
+    report.conflict_type = judged["conflict_type"]
     for p in report.positions:
         p.stance = judged["stances"][p.paradigm]
         p.in_conflict = report.is_discordant and p.stance != "neutral"

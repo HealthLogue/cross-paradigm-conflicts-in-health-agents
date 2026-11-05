@@ -54,7 +54,8 @@ def _confusion(preds: list[bool], items: list[dict]) -> dict:
 
 def _top_contradiction(report) -> dict:
     if report.detector == "llm":
-        return {"llm_reason": report.reason, "llm_judge_error": int(report.judge_error),
+        return {"llm_reason": report.reason, "llm_conflict_type": report.conflict_type,
+                "llm_judge_error": int(report.judge_error),
                 "llm_stances": ";".join(f"{p.paradigm}={p.stance}" for p in report.positions)}
     if not report.contradictions:
         return {"nli_pair": "", "nli_margin": "", "nli_premise": "", "nli_hypothesis": ""}

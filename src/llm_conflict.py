@@ -4,8 +4,10 @@ Table 1r showed why a pairwise detector fails here: a cross-paradigm
 disagreement is usually relative to the question ("for this, A recommends X,
 B recommends not-X"), and a model that never sees the question fires on
 off-topic sentence pairs instead. This one gets the question plus each
-paradigm's position chunk, via the kit prompt `prompts/conflict_check.txt`
-(unchanged, so prompt edits stay clean diffs -- docs/PROMPTS.md).
+paradigm's position chunk, via `prompts/conflict_check.txt` (kept out of
+code so prompt edits stay clean diffs -- docs/PROMPTS.md). v2 of the prompt
+uses the eval set's disagreement taxonomy (Table 1t); v1, the kit prompt
+("incompatible actions" only), is Table 1s.
 
 Billed and NOT validated by default: hand-check its `reason` strings on the
 dev split (`src/validate_conflict_detector.py --detectors llm`) before any
@@ -23,6 +25,7 @@ from .llm_judge import JUDGE_MODELS
 
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "conflict_check.txt"
 _STANCES = {"supports", "opposes", "neutral"}
+_CONFLICT_TYPES = {"recommendation_conflicts", "evidence_level_gap", "mechanism_differs"}
 _PROMPT: str | None = None
 
 
@@ -51,7 +54,8 @@ def _call(prompt: str, provider: str, budget: BudgetTracker | None) -> str:
 
 
 def parse_judgment(text: str, paradigms: list[str]) -> dict:
-    """{"is_discordant": bool, "stances": {paradigm: stance}, "reason": str}.
+    """{"is_discordant": bool, "stances": {paradigm: stance}, "conflict_type": str,
+    "reason": str}.
 
     Paradigms the judge leaves out read as neutral; anything that is not
     JSON with a boolean is_discordant raises, so a formatting slip is never
@@ -69,7 +73,9 @@ def parse_judgment(text: str, paradigms: list[str]) -> dict:
         stance = str(pos.get("stance", "")).strip().lower()
         if paradigm in stances and stance in _STANCES:
             stances[paradigm] = stance
+    conflict_type = str(parsed.get("conflict_type", "")).strip().lower()
     return {"is_discordant": parsed["is_discordant"], "stances": stances,
+            "conflict_type": conflict_type if conflict_type in _CONFLICT_TYPES else "",
             "reason": str(parsed.get("reason", ""))}
 
 

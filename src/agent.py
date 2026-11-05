@@ -105,6 +105,7 @@ class AgentResponse:
                     for c in self.conflict.contradictions
                 ],
                 "reason": self.conflict.reason,
+                "conflict_type": self.conflict.conflict_type,
                 "judge_error": self.conflict.judge_error,
             },
             "policy": self.policy_decision,
