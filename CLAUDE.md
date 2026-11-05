@@ -100,7 +100,7 @@ finished, and do not report metrics that depend on them as if they were real:
 | Eval set | 8 items | Week 4: 250-400, stratified, frozen |
 | Generator | `extractive` (cannot hallucinate) | Week 5: `hf` backend |
 | Entailment (`supports()`) | lexical overlap | Week 5: NLI model |
-| Conflict detection | lexical stance cues | Week 5: NLI or LLM judge |
+| Conflict detection | lexical stance cues (pairwise NLI tried and rejected, Table 1r) | LLM judge |
 | Rubric scoring | token overlap | Week 5: LLM judge |
 | Audio | written `spoken_variant` | Week 8: real audio plus noise |
 
@@ -137,9 +137,6 @@ switched on. Flag this if asked to interpret that number.
 
 ## Known gaps between the paper draft and the code
 
-- The paper's ablation table has a "$-$ evidence-level field" row, but
-  `scripts/run_ablations.sh` has no such run yet. It needs a switch that
-  makes `detect_conflict()` ignore `evidence_rank`.
 - Metric 6 (conflict disclosure quality) has no dedicated column; the paper
   defines it as rubric score hand-validated on a sample. Add the column when
   the LLM judge lands, and the log row in the same commit.

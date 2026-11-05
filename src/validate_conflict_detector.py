@@ -1,0 +1,148 @@
+"""Hand-validation harness for the conflict detector (Table 1r).
+
+Scores each detector twice on the dev split, so detector quality is reported
+separately from retrieval quality:
+  gold      positions built from each item's gold_chunk_ids -- isolates the
+            detector, since retrieval cannot hide a disagreement here
+  pipeline  positions from the configured retrievers, exactly as run_eval.py
+            would see them (extractive generator, so zero API cost)
+
+Writes a per-item CSV with the sentence pair each NLI decision fired on, so a
+person can read whether a flagged "contradiction" is a real cross-paradigm
+disagreement or an artefact. Dev split only: never point this at the frozen
+test set to choose a detector or margin.
+
+    python -m src.validate_conflict_detector --config configs/default.yaml
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+
+from .agent import CrossParadigmAgent
+from .asr import load_lexicon, transcribe
+from .build_evalset import load_evalset
+from .conflicts import detect_conflict
+from .metrics import conflict_detection_f1, false_disclosure_rate, silent_blending_rate
+from .provenance import load_corpus
+from .retrieve import Retrieved, build_retriever
+from .run_eval import load_config
+
+VARIANTS = [("lexical", True), ("nli", True), ("lexical", False), ("nli", False)]
+
+
+def _gold_retrieved(item: dict, chunk_index: dict) -> dict[str, list[Retrieved]]:
+    by_paradigm: dict[str, list[Retrieved]] = {}
+    for cid in item.get("gold_chunk_ids", []):
+        chunk = chunk_index[cid]
+        by_paradigm.setdefault(chunk.paradigm, []).append(Retrieved(chunk, 1.0))
+    return by_paradigm
+
+
+def _confusion(preds: list[bool], items: list[dict]) -> dict:
+    gold = [i.get("agreement_label") == "discordant" for i in items]
+    tp = sum(p and g for p, g in zip(preds, gold))
+    fp = sum(p and not g for p, g in zip(preds, gold))
+    fn = sum(g and not p for p, g in zip(preds, gold))
+    f1 = 200 * tp / (2 * tp + fp + fn) if tp + fp + fn else 0.0
+    return {"tp": tp, "fp": fp, "fn": fn, "conflict_detection_f1": round(f1, 1)}
+
+
+def _top_contradiction(report) -> dict:
+    if not report.contradictions:
+        return {"nli_pair": "", "nli_margin": "", "nli_premise": "", "nli_hypothesis": ""}
+    c = max(report.contradictions, key=lambda c: c.margin)
+    return {"nli_pair": "+".join(c.paradigms), "nli_margin": c.margin,
+            "nli_premise": c.premise, "nli_hypothesis": c.hypothesis}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Validate conflict detectors on the dev split.")
+    parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--out", default="results/conflict_detector_validation")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    data, retrieval = config.get("data", {}), config.get("retrieval", {})
+    margin = float(config.get("conflict", {}).get("nli_contradiction_margin", 0.0))
+    chunks = load_corpus(data.get("corpus", "data/corpus.jsonl"))
+    items = load_evalset(data.get("questions", "data/questions.jsonl"))
+    chunk_index = {c.chunk_id: c for c in chunks}
+    lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
+    transcripts = [
+        transcribe(i.get("audio_path"), i.get("spoken_variant", i["query"]), lexicon,
+                   use_biasing=True).text
+        for i in items
+    ]
+    print(f"Dev split: {len(items)} items. NLI contradiction margin: {margin}")
+
+    summary, per_item = [], {i["id"]: {"item_id": i["id"], "agreement_label": i["agreement_label"]}
+                             for i in items}
+
+    for detector, use_evidence in VARIANTS:
+        name = detector + ("" if use_evidence else "_noevidence")
+        reports = [detect_conflict(_gold_retrieved(i, chunk_index), detector, use_evidence, margin)
+                   for i in items]
+        summary.append({"setting": "gold_chunks", "system": "-", "detector": detector,
+                        "evidence_level_field": use_evidence,
+                        **_confusion([r.is_discordant for r in reports], items)})
+        for item, report in zip(items, reports):
+            per_item[item["id"]][f"gold_{name}"] = int(report.is_discordant)
+            if detector == "nli" and use_evidence:
+                per_item[item["id"]].update(
+                    {f"gold_{k}": v for k, v in _top_contradiction(report).items()})
+
+        for system in ("generic_rag", "paradigm_aware"):
+            retriever = build_retriever(
+                system, chunks, backend=retrieval.get("backend", "tfidf"),
+                model_name=retrieval.get("model", ""),
+                relative_pct=float(retrieval.get("routing_relative_pct", 0.35)),
+                absolute_min=float(retrieval.get("routing_absolute_min", 0.0)),
+            )
+            agent = CrossParadigmAgent(
+                retriever, policy="selective_disclosure", generator="extractive",
+                k_per_paradigm=int(retrieval.get("k_per_paradigm", 2)), use_safety_gate=False,
+                conflict_detector=detector, use_evidence_level=use_evidence,
+                nli_contradiction_margin=margin,
+            )
+            responses = [agent.answer(i["query"], t) for i, t in zip(items, transcripts)]
+            f1 = conflict_detection_f1(responses, items)
+            summary.append({
+                "setting": "pipeline", "system": system, "detector": detector,
+                "evidence_level_field": use_evidence,
+                **_confusion([r.conflict.is_discordant for r in responses], items),
+                "silent_blending_rate": round(silent_blending_rate(responses, items), 1),
+                "false_disclosure_rate": round(false_disclosure_rate(responses, items), 1),
+            })
+            assert round(f1["f1"], 1) == summary[-1]["conflict_detection_f1"]
+            for item, r in zip(items, responses):
+                per_item[item["id"]][f"{system}_{name}"] = int(r.conflict.is_discordant)
+                if detector == "nli" and use_evidence and system == "paradigm_aware":
+                    per_item[item["id"]].update(
+                        {f"pipeline_{k}": v for k, v in _top_contradiction(r.conflict).items()})
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    columns = ["setting", "system", "detector", "evidence_level_field", "tp", "fp", "fn",
+               "conflict_detection_f1", "silent_blending_rate", "false_disclosure_rate"]
+    with (out / "summary.csv").open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=columns, restval="")
+        writer.writeheader()
+        writer.writerows(summary)
+    rows = list(per_item.values())
+    fields = list(dict.fromkeys(k for r in rows for k in r))
+    with (out / "per_item.csv").open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields, restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    for row in summary:
+        print("  ".join(f"{k}={row.get(k, '')}" for k in columns))
+    print(f"\nWrote {out}/summary.csv and {out}/per_item.csv -- read the NLI sentence "
+          f"pairs in per_item.csv before trusting any detector's F1.")
+
+
+if __name__ == "__main__":
+    main()

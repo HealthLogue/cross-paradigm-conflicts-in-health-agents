@@ -13,6 +13,7 @@ from functools import lru_cache
 
 _MODEL_NAME = "cross-encoder/nli-deberta-v3-base"
 _ENTAILMENT_LABEL = "entailment"
+_CONTRADICTION_LABEL = "contradiction"
 _ENTAILMENT_MARGIN = 0.0  # entailment logit must exceed both others by at least this much
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
@@ -46,7 +47,11 @@ class NLIScorer:
         self.model = CrossEncoder(model_name)
         id2label = self.model.config.id2label
         self._entailment_idx = next(i for i, label in id2label.items() if label == _ENTAILMENT_LABEL)
+        self._contradiction_idx = next(
+            i for i, label in id2label.items() if label == _CONTRADICTION_LABEL
+        )
         self._cache: dict[tuple[str, str], bool] = {}
+        self._contradiction_cache: dict[tuple[str, str], tuple[float, str, str]] = {}
 
     def supports(self, claim_text: str, chunk_text: str) -> bool:
         """True if any sentence of chunk_text (premise) entails claim_text (hypothesis)."""
@@ -69,6 +74,34 @@ class NLIScorer:
         return is_entailed
 
 
+    def max_contradiction(self, text_a: str, text_b: str) -> tuple[float, str, str]:
+        """Strongest sentence-level contradiction between two passages.
+
+        Same sentence-split + max-pool reasoning as supports(), applied to
+        every cross pair in both directions (NLI is not symmetric). Returns
+        (margin, premise, hypothesis) where margin is the contradiction logit
+        minus the larger of the other two -- positive means contradiction is
+        the argmax for that pair. The sentence pair is returned so a person
+        can read what the detector actually fired on.
+        """
+        key = (text_a, text_b)
+        if key in self._contradiction_cache:
+            return self._contradiction_cache[key]
+        sents_a, sents_b = _split_sentences(text_a), _split_sentences(text_b)
+        pairs = [(a, b) for a in sents_a for b in sents_b]
+        pairs += [(b, a) for a, b in pairs]
+        all_scores = self.model.predict(pairs)
+        best = (float("-inf"), "", "")
+        for (premise, hypothesis), scores in zip(pairs, all_scores):
+            others = max(scores[i] for i in range(len(scores)) if i != self._contradiction_idx)
+            margin = float(scores[self._contradiction_idx] - others)
+            if margin > best[0]:
+                best = (margin, premise, hypothesis)
+        self._contradiction_cache[key] = best
+        self._contradiction_cache[(text_b, text_a)] = best
+        return best
+
+
 @lru_cache(maxsize=1)
 def _default_scorer() -> NLIScorer:
     return NLIScorer()
@@ -79,3 +112,8 @@ def nli_supports(claim_text: str, chunk_text: str) -> bool:
     (claim_text, chunk_text) -> bool. Loads the model on first call.
     """
     return _default_scorer().supports(claim_text, chunk_text)
+
+
+def nli_max_contradiction(text_a: str, text_b: str) -> tuple[float, str, str]:
+    """Shares the cached model with nli_supports(). See NLIScorer.max_contradiction."""
+    return _default_scorer().max_contradiction(text_a, text_b)

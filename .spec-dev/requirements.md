@@ -314,8 +314,11 @@ can actually hallucinate.
   version of the Table 1p finding (Table 1q).
 
 **Still open:**
-- The lexical conflict detector in `src/conflicts.py` has not been swapped
-  for NLI or an LLM judge -- still stance-cue regex matching.
+- Conflict detector: pairwise NLI was built (`conflict.detector: nli`) and
+  hand-validated -- 0/13 firing sentence pairs were genuine disagreements, so
+  it is a negative result, not a replacement (Table 1r). `lexical` remains
+  the default and remains a proxy. Next candidate is a question-aware LLM
+  judge (needs API keys; not built).
 - The current configured `routing_absolute_min: 0.5918` is not the best
   point found by the re-swept grid (`0.6619` strictly dominates it on both
   axes, Table 1q) -- not yet re-picked and updated in the configs.

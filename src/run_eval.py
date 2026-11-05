@@ -8,6 +8,8 @@ transcripts plus a metrics CSV whose columns match the paper's results table.
     python -m src.run_eval --policies silent_arbitration selective_disclosure
     python -m src.run_eval --no-asr-biasing   # the ablation row
     python -m src.run_eval --nli              # real NLI entailment instead of lexical proxy
+    python -m src.run_eval --conflict-detector nli   # NLI conflict detector instead of stance cues
+    python -m src.run_eval --no-evidence-level       # the "- evidence-level field" ablation row
     python -m src.run_eval --llm-judge        # LLM judge alongside (not instead of) lexical rubric_score
 """
 
@@ -74,6 +76,9 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
                use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None,
                budget: BudgetTracker | None = None, use_llm_judge: bool = False,
                seed: int | None = None) -> dict:
+    conflict_cfg = config.get("conflict", {})
+    detector = conflict_cfg.get("detector", "lexical")
+    use_evidence_level = bool(conflict_cfg.get("use_evidence_level", True))
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -98,12 +103,17 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         provider=provider,
         max_new_tokens=int(generation.get("max_new_tokens", 320)),
         budget=budget,
+        conflict_detector=detector,
+        use_evidence_level=use_evidence_level,
+        nli_contradiction_margin=float(conflict_cfg.get("nli_contradiction_margin", 0.0)),
     )
 
     lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
     responses, entity_stats = [], []
 
     tag = f"{system}__{policy}" + ("" if use_biasing else "__nobias")
+    tag += "" if detector == "lexical" else f"__{detector}"
+    tag += "" if use_evidence_level else "__noevidence"
     tag += f"__seed{seed}" if seed is not None else ""
     log_path = out_dir / f"transcripts_{tag}.jsonl"
     with log_path.open("w", encoding="utf-8") as log:
@@ -137,6 +147,8 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     metrics["system"] = system
     metrics["policy"] = policy
     metrics["entailment_backend"] = "nli" if supports_fn is not None else "lexical"
+    metrics["conflict_detector"] = detector
+    metrics["evidence_level_field"] = use_evidence_level
     if use_llm_judge:
         generation = config.get("generation", {})
         judge_provider = opposite_provider(generation.get("provider", ""))
@@ -197,6 +209,13 @@ def main() -> None:
                          help="Use the NLI entailment model (src/entailment.py) for "
                               "citation_precision/unsupported_claim_rate instead of the "
                               "lexical-overlap proxy. Downloads a model on first use.")
+    parser.add_argument("--conflict-detector", choices=("lexical", "nli"), default=None,
+                         help="Override conflict.detector from the config. 'nli' reuses "
+                              "the --nli entailment model (downloads on first use).")
+    parser.add_argument("--no-evidence-level", action="store_true",
+                         help="Ablation: conflict detection takes each paradigm's top-"
+                              "retrieved chunk instead of its strongest-evidence chunk "
+                              "(sets conflict.use_evidence_level=false).")
     parser.add_argument("--budget-usd", type=float, default=None,
                          help="Hard cap on real spend for this run, only enforced when "
                               "generation.backend is 'api' (src/llm_clients.py). The run "
@@ -227,6 +246,11 @@ def main() -> None:
         supports_fn = nli_supports
 
     config = load_config(args.config)
+    config.setdefault("conflict", {})
+    if args.conflict_detector:
+        config["conflict"]["detector"] = args.conflict_detector
+    if args.no_evidence_level:
+        config["conflict"]["use_evidence_level"] = False
     data = config.get("data", {})
     corpus_path = args.corpus or data.get("corpus", "data/corpus.jsonl")
     questions_path = args.questions or data.get("questions", "data/questions.jsonl")

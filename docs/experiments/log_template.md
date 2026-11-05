@@ -842,6 +842,84 @@ frozen test set.
 
 ---
 
+## Table 1r: conflict detector -- NLI contradiction vs lexical stance cues, hand-validated (2026-11-05)
+
+**Why.** `detect_conflict()` was the last Phase 8 proxy: regex stance cues.
+Its output drives `conflict_detection_f1`, `silent_blending_rate` and
+`false_disclosure_rate` -- the headline claims -- so it had to be checked
+before Phase 9, not after.
+
+**What was built.** `conflict.detector: lexical | nli` (config, or
+`--conflict-detector` on `run_eval.py` / `sweep_routing.py`). `nli` takes
+each paradigm's position chunk, scores every cross-paradigm sentence pair in
+both directions with the same `cross-encoder/nli-deberta-v3-base` model
+`supports()` already loads (no new dependency, zero API cost), and flags a
+conflict when any pair's contradiction logit beats the other two by more than
+`nli_contradiction_margin` (0.0). The firing sentence pair is logged in the
+transcript (`conflict.contradictions`). Also built the missing
+"− evidence-level field" switch (`conflict.use_evidence_level: false` /
+`--no-evidence-level`, now run 5 in `scripts/run_ablations.sh`): positions
+come from each paradigm's top-retrieved chunk instead of its
+strongest-`evidence_rank` chunk. `lexical` stays the default; re-running the
+dev eval on it reproduces the previous metrics and transcripts exactly.
+Harness: `python -m src.validate_conflict_detector`; output
+`results/conflict_detector_validation/{summary,per_item}.csv`.
+
+**Result, dev split (16 items, 7 discordant), extractive generator (free):**
+
+| Setting | System | Detector | Evidence level | TP | FP | FN | Conflict F1 | Blend ↓ | False-disc ↓ |
+|---|---|---|---|---|---|---|---|---|---|
+| gold chunks | - | lexical | on | 1 | 4 | 6 | 16.7 | | |
+| gold chunks | - | nli | on | 3 | 2 | 4 | 50.0 | | |
+| pipeline | generic_rag | lexical | on | 0 | 3 | 7 | 0.0 | 100.0 | 33.3 |
+| pipeline | paradigm_aware | lexical | on | 2 | 3 | 5 | 33.3 | 71.4 | 33.3 |
+| pipeline | generic_rag | nli | on | 3 | 4 | 4 | 42.9 | 57.1 | 44.4 |
+| pipeline | paradigm_aware | nli | on | 5 | 3 | 2 | 66.7 | 28.6 | 33.3 |
+| pipeline | paradigm_aware | lexical | **off** | 2 | 4 | 5 | 30.8 | 71.4 | 44.4 |
+| pipeline | paradigm_aware | nli | **off** | 5 | 4 | 2 | 62.5 | 28.6 | 44.4 |
+
+(Gold-chunk rows are identical with evidence level off: gold sets rarely
+hold more than one chunk per paradigm, so there is nothing to choose between.)
+
+**Hand validation -- the NLI numbers are not real.** Every one of the 13
+sentence pairs NLI fired on (5 gold-chunk, 8 `paradigm_aware` pipeline) was
+read. **0 of 13 is a genuine cross-paradigm disagreement.** The pipeline
+"true positives" are right for the wrong reason, e.g. q001 fires on aquatic
+exercise vs. an ashwagandha thyrotoxicosis case report, q014 on Ayurvedic
+sleep herbs vs. WHO infant sleep-hour guidance, q011 on the Look AHEAD trial
+vs. Triphala enzyme inhibition, q007 on the DASH plan vs. a sentence fragment
+("The CCRAS (Central Council ... Dept."). On gold chunks q011 fires on
+"many need metformin or insulin" vs. "Ayurvedic formulations as an adjuvant
+to conventional therapy" -- which is agreement. Margins are large (1.5-9.6),
+so raising the threshold does not separate real from spurious. What the model
+is actually detecting is *topical unrelatedness*: off-topic sentence pairs
+get contradiction as argmax. Meanwhile it misses q015 and q016 entirely
+(and q001 on gold chunks), where the disagreement is relative to the
+question -- "for this, A recommends X, B recommends not-X" -- and no single
+sentence pair contradicts. A pairwise detector that never sees the question
+cannot see that.
+
+**Reading it.**
+- Do **not** use `nli` for headline numbers. Its F1 66.7 / blend 28.6 would
+  look like a large win for `paradigm_aware` and it is an artefact: more
+  heterogeneous retrieved chunks -> more unrelated sentence pairs -> more
+  "contradictions". Reported here as a negative result for the
+  pairwise-NLI design, kept in the code as a comparison row.
+- The lexical detector stays the default, and stays a proxy: 1/7 on gold
+  chunks. The remaining candidate is a question-aware detector (LLM judge
+  given the query plus each paradigm's position chunk), which needs API
+  keys -- not built yet, pending a decision.
+- Evidence-level ablation (lexical, `paradigm_aware`): the aggregate
+  barely moves (blend 71.4 both, false-disclosure 33.3 -> 44.4), but 3/16
+  decisions flip underneath it -- q001 (discordant) lost, q007 (discordant)
+  gained, q005 (single) becomes a false alarm. So the field does change which
+  chunk a position rests on; whether that helps is not resolvable on 16
+  items. The real row is Table 3 on the frozen set.
+- The routing threshold re-pick (Table 1q) should wait until the detector
+  is settled, since blend/false-disclosure are computed through it.
+
+---
+
 ## Table 2: conflict-handling policies (paper Figure 2b)
 
 Command: `bash scripts/run_conflict_policies.sh`

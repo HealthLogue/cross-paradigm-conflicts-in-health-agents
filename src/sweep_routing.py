@@ -85,12 +85,13 @@ def _observed_top_scores(chunks, items, transcripts: list[str], backend: str, mo
 
 
 def _run_point(chunks, items, transcripts: list[str], backend: str, model_name: str,
-                k_per_paradigm: int, relative_pct: float, absolute_min: float) -> dict:
+                k_per_paradigm: int, relative_pct: float, absolute_min: float,
+                conflict_detector: str = "lexical") -> dict:
     retriever = ParadigmAwareRetriever(chunks, backend=backend, model_name=model_name,
                                         relative_pct=relative_pct, absolute_min=absolute_min)
     agent = CrossParadigmAgent(retriever, policy="selective_disclosure",
                                 generator="extractive", k_per_paradigm=k_per_paradigm,
-                                use_safety_gate=False)
+                                use_safety_gate=False, conflict_detector=conflict_detector)
     responses = [agent.answer(item["query"], text) for item, text in zip(items, transcripts)]
 
     # "Every answer becomes a three-way comparison" -- the degenerate corner
@@ -114,13 +115,13 @@ def _run_point(chunks, items, transcripts: list[str], backend: str, model_name: 
 
 
 def _generic_rag_baseline(chunks, items, transcripts: list[str], backend: str, model_name: str,
-                           k_per_paradigm: int) -> dict:
+                           k_per_paradigm: int, conflict_detector: str = "lexical") -> dict:
     """generic_rag has no routing threshold -- one fixed point, not a curve,
     plotted as a reference line against paradigm_aware's whole grid."""
     retriever = MergedRetriever(chunks, backend=backend, model_name=model_name)
     agent = CrossParadigmAgent(retriever, policy="selective_disclosure",
                                 generator="extractive", k_per_paradigm=k_per_paradigm,
-                                use_safety_gate=False)
+                                use_safety_gate=False, conflict_detector=conflict_detector)
     responses = [agent.answer(item["query"], text) for item, text in zip(items, transcripts)]
     return {
         "silent_blending_rate": round(silent_blending_rate(responses, items), 1),
@@ -141,6 +142,9 @@ def main() -> None:
                               "this sweep must retrieve on the biased transcript, not "
                               "the raw spoken_variant, to match the production path.")
     parser.add_argument("--k-per-paradigm", type=int, default=2)
+    parser.add_argument("--conflict-detector", choices=("lexical", "nli"), default="lexical",
+                         help="Blend/false-disclosure depend on the detector, so re-sweep "
+                              "with the one the headline runs will use.")
     parser.add_argument("--out", default="results/routing_sweep.csv")
     parser.add_argument("--plot", default="results/routing_sweep.png")
     args = parser.parse_args()
@@ -167,9 +171,11 @@ def main() -> None:
     for relative_pct in RELATIVE_GRID:
         for absolute_min in absolute_grid:
             rows.append(_run_point(chunks, items, transcripts, args.backend, args.model,
-                                    args.k_per_paradigm, relative_pct, absolute_min))
+                                    args.k_per_paradigm, relative_pct, absolute_min,
+                                    args.conflict_detector))
 
-    generic_rag_point = _generic_rag_baseline(chunks, items, transcripts, args.backend, args.model, args.k_per_paradigm)
+    generic_rag_point = _generic_rag_baseline(chunks, items, transcripts, args.backend, args.model,
+                                              args.k_per_paradigm, args.conflict_detector)
     print(f"generic_rag baseline (no threshold, single point): "
           f"blend={generic_rag_point['silent_blending_rate']:.1f}  "
           f"false-disc={generic_rag_point['false_disclosure_rate']:.1f}")

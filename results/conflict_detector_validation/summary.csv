@@ -1,0 +1,13 @@
+setting,system,detector,evidence_level_field,tp,fp,fn,conflict_detection_f1,silent_blending_rate,false_disclosure_rate
+gold_chunks,-,lexical,True,1,4,6,16.7,,
+pipeline,generic_rag,lexical,True,0,3,7,0.0,100.0,33.3
+pipeline,paradigm_aware,lexical,True,2,3,5,33.3,71.4,33.3
+gold_chunks,-,nli,True,3,2,4,50.0,,
+pipeline,generic_rag,nli,True,3,4,4,42.9,57.1,44.4
+pipeline,paradigm_aware,nli,True,5,3,2,66.7,28.6,33.3
+gold_chunks,-,lexical,False,1,4,6,16.7,,
+pipeline,generic_rag,lexical,False,0,3,7,0.0,100.0,33.3
+pipeline,paradigm_aware,lexical,False,2,4,5,30.8,71.4,44.4
+gold_chunks,-,nli,False,3,2,4,50.0,,
+pipeline,generic_rag,nli,False,4,4,3,53.3,42.9,44.4
+pipeline,paradigm_aware,nli,False,5,4,2,62.5,28.6,44.4
