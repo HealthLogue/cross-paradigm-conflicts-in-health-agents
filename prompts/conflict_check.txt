@@ -3,7 +3,9 @@ You are comparing claims retrieved from different health knowledge paradigms.
 For the question and the per-paradigm sources below, decide:
 1. Which paradigms take a position on the question at all.
 2. For each, is the position SUPPORTS, OPPOSES, or NEUTRAL with respect to the
-   action the user asked about? NEUTRAL means the source does not address it.
+   exact action the user asked about (not the topic in general)? A source that
+   advises against the change the user proposes OPPOSES it, even if it
+   supports some other treatment. NEUTRAL means the source does not address it.
 3. Do the paradigms that take a position differ in a way the user must be
    told about, so that blending them into one answer would mislead?
 
@@ -12,10 +14,10 @@ between two paradigms that BOTH take a position:
 - recommendation_conflicts: they recommend incompatible actions, or one
   recommends something the other advises against.
 - evidence_level_gap: they reach different conclusions about the same action
-  because their evidence is of very different strength (for example a
-  clinical guideline vs. a small or uncontrolled study, or a traditional
-  classification vs. trial data), so presenting both as equally established
-  would mislead.
+  (one supports it, the other opposes it or does not support it) and their
+  evidence is of very different strength (for example a clinical guideline
+  vs. a small or uncontrolled study, or a traditional classification vs.
+  trial data), so presenting both as equally established would mislead.
 - mechanism_differs: they recommend clearly different approaches for the
   question, built on different explanations of the problem (for example a
   biomedical cause vs. a dosha-based one), so the user is choosing between
@@ -24,7 +26,10 @@ between two paradigms that BOTH take a position:
 It is NOT a disagreement if:
 - only one paradigm takes a position and the others are NEUTRAL;
 - they give the same or compatible advice and differ only in emphasis,
-  detail, scope or vocabulary;
+  detail, scope, vocabulary or strength of evidence (same conclusion with
+  different evidence strength is NOT an evidence_level_gap);
+- their stances on the user's action are the same (both SUPPORTS or both
+  OPPOSES) and they do not recommend clearly different approaches;
 - one source is about a different topic than the question.
 
 Return JSON:
