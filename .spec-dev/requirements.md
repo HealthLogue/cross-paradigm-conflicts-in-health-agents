@@ -300,18 +300,25 @@ can actually hallucinate.
   detecting anything. Checked: `paradigm_aware`'s false-disclosure rate
   matches `generic_rag`'s exactly on the dev set -- the blending win is not
   bought by over-disclosing (Table 1p).
+- Added `--seeds` to `run_eval.py` and `aggregate_seeds()` (mean + `_std`
+  per metric). Verified empirically first that there was something real to
+  average: two identical runs of the same config differed on 3/16 answers
+  even at temperature zero.
+- Extended `src/sweep_routing.py` to compute the blend/false-disclosure
+  tradeoff across the full routing-threshold grid (not one point), reusing
+  its existing free `extractive` path -- zero API cost. Found and fixed a
+  real bug first: the sweep never applied ASR lexicon biasing, unlike
+  `run_eval.py`; fixing it changed `generic_rag`'s blend number from 85.7
+  (wrong) to 100.0 (matches the real pipeline). Result: 19/45 grid points
+  strictly beat `generic_rag` on both axes at once -- the non-gameable
+  version of the Table 1p finding (Table 1q).
 
 **Still open:**
 - The lexical conflict detector in `src/conflicts.py` has not been swapped
   for NLI or an LLM judge -- still stance-cue regex matching.
-- `evaluation.seeds: 3` is declared in every config but `run_eval.py` only
-  runs each setting once; no averaging, no stability check, despite Vizuara
-  explicitly flagging run-to-run instability as a concern in the same
-  2026-11-04 feedback.
-- The routing-threshold tradeoff curve Vizuara asked for (silent-blending
-  vs. false-disclosure across threshold settings, for both systems, instead
-  of one operating point) has not been built -- `src/sweep_routing.py`
-  exists from Phase 4c but has not been re-run with the new metric.
+- The current configured `routing_absolute_min: 0.5918` is not the best
+  point found by the re-swept grid (`0.6619` strictly dominates it on both
+  axes, Table 1q) -- not yet re-picked and updated in the configs.
 - Everything above is on the 16-item dev split only. None of it has been
   run against the frozen 315-item test set yet -- that's Phase 9.
 
@@ -361,10 +368,11 @@ keyword-gate location) are resolved — see `spec.md`'s "Open Questions
 - **Does the LLM judge (Table 1n) or the lexical rubric_score (both
   currently disagreeing with each other on which system wins) get trusted,
   or neither, until the above labelling pass exists?**
-- **Is the dev-set routing threshold (`routing_absolute_min: 0.5918`,
-  Phase 5-era) still appropriate once `evaluation.seeds` and the threshold
-  tradeoff curve exist?** Not re-swept since Phase 8's generation changes
-  landed.
+- **Re-pick the routing threshold.** The re-swept grid (Table 1q) found
+  `absolute_min=0.6619` strictly dominates the currently configured
+  `0.5918` on both blend and false-disclosure. Not yet applied to
+  `configs/*.yaml` -- needs a human pick + written reasoning per spec.md
+  Decision 4, not an automatic swap.
 - **Paper deadline:** draft target 2026-11-15, submission 2026-11-20 (from
   Phase 11, below) — roughly 10 and 15 days out from this update. Intro/
   Related Work/Methodology are drafted in `paper/main.tex` (and mirrored
