@@ -1330,3 +1330,39 @@ pipeline it finds 32. Most of the gap is retrieval / chunk selection, not the ju
 All 17 gold-chunk false alarms are on concordant items; 14 of them are typed
 `evidence_level_gap`, the same pattern seen in the pipeline run. Not yet human-checked
 (kappa pass open), and single-seed for the judge (judge replies are cached).
+
+### Table 1x: Step 2, routing gate off (dev run + test-set retrieval count, nothing tuned)
+
+Question: does the routing gate (0.10 / 0.5918) explain the Phase 9 tie, by dropping
+paradigms that a conflict needs (mostly allopathic: missing on 16 of 87 test conflicts,
+vs. 3 for generic_rag)? `configs/api_openai_nogate.yaml` is `api_openai.yaml` with both gate
+values at 0, so paradigm_aware returns 2 chunks from every paradigm (6 total, the same
+budget as generic_rag).
+
+Dev split, GPT-4o-mini, LLM judge v3, selective_disclosure, 3 seeds (`results/step2_dev/`,
+spend $0.15 OpenAI+Anthropic combined):
+
+| System | Cite-P | Para-P | Para-R | Silent blending | False disclosure | Escal. recall / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|
+| paradigm_aware, gate on | 33.1 | 97.8 | 77.8 | 57.1 | 0.0 | 100.0 / 18.2 |
+| paradigm_aware, gate off | 36.8 | 97.8 | 85.2 | 57.1 | 0.0 | 100.0 / 18.2 |
+| generic_rag | 41.2 | 93.3 | 67.1 | 85.7 | 0.0 | 100.0 / 18.2 |
+
+On dev, turning the gate off changes no conflict decision (the gate only dropped a
+paradigm on 2 of the 7 discordant items, and neither flip mattered). Dev cannot answer
+the question: it has 7 discordant items and it is where the gate was picked.
+
+Test split, retrieval only (no generation, no judge, no API; uses each item's Phase 9
+ASR transcript as the query; gated counts reproduce Phase 9 exactly):
+
+| Retriever | Discordant (87): all needed paradigms / any gold chunk | Concordant (81) | Single (147) |
+|---|---:|---:|---:|
+| paradigm_aware, gate on (Phase 9) | 64 / 71 | 50 / 52 | 138 / 126 |
+| paradigm_aware, gate off | 87 / 78 | 81 / 54 | 147 / 131 |
+| generic_rag | 73 / 82 | 58 / 61 | 147 / 139 |
+
+Reading: the gate is one cause (gate off recovers every needed paradigm), but not the
+only one. Even with the gate off, generic_rag finds a gold chunk more often (82 vs 78),
+because paradigm_aware spends 2 of its 6 slots on the paradigm the question does not need,
+while generic_rag can spend 3 slots on each needed paradigm. Whether gate-off changes
+silent blending on the test set is not known: that needs one paid run, not yet done.
