@@ -102,7 +102,7 @@ This is the target architecture (paper Figure 1). The current code implements ev
 | 🚫 No-retrieval baseline | LLM from parametric knowledge | Lower bound | `--systems no_retrieval` (`NoRetrieval`) |
 | 📚 Generic RAG baseline | One merged corpus, no paradigm labels | Obvious alternative | `--systems generic_rag` (`MergedRetriever`) |
 | ✅ **Paradigm-aware (ours)** | Per-paradigm retrieval + provenance + conflict + safety | Full system | `--systems paradigm_aware` (`ParadigmAwareRetriever`) |
-| 🔧 Ablations | Ours minus conflict check; minus per-paradigm index; minus ASR biasing; minus evidence levels | Component value | `scripts/run_ablations.sh` (evidence-level ablation not implemented yet) |
+| 🔧 Ablations | Ours minus conflict check; minus per-paradigm index; minus ASR biasing; minus evidence levels | Component value | `scripts/run_ablations.sh` |
 
 Conflict policies (`--policies`): `silent_arbitration`, `silent_blending`, `always_disclose`, `selective_disclosure` (ours).
 
@@ -262,7 +262,7 @@ Each of these is a scheduled task, not a shortcut we can leave in. **Never repor
 | Eval set | 8 hand-written items | Week 4: 250-400 items, stratified and frozen |
 | Generator | extractive, grounded by construction | Week 5: a real instruction-tuned model (`generation.backend: hf`) |
 | Entailment check | lexical overlap | Week 5: an NLI model, hand-validated on 50 claims |
-| Conflict detector | lexical stance cues | Week 5: NLI or an LLM judge |
+| Conflict detector | lexical stance cues (pairwise NLI rejected, Table 1r; LLM judge hand-checked on dev, Tables 1s/1t) | an LLM judge |
 | Rubric scoring | token overlap | Week 5: LLM judge, validated on 10 transcripts |
 | Audio | written `spoken_variant` strings | Week 8: recorded and TTS audio with noise |
 

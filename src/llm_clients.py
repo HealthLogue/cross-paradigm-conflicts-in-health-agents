@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -104,6 +105,27 @@ def _rough_input_tokens(prompt: str) -> int:
     return max(1, len(prompt) // 4)
 
 
+
+_RETRY_CODES = {429, 500, 502, 503, 504, 529}
+
+
+def _post_json(req: urllib.request.Request, name: str, attempts: int = 5) -> dict:
+    """POST with backoff on rate-limit/overload/network errors only. Auth and
+    request errors still fail at once, so a bad key never hides in retries."""
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code not in _RETRY_CODES or attempt == attempts - 1:
+                raise RuntimeError(f"{name} API error {e.code}: "
+                                   f"{e.read().decode('utf-8', 'replace')}") from e
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt == attempts - 1:
+                raise RuntimeError(f"{name} API unreachable: {e}") from e
+        time.sleep(2 ** attempt * 2)
+    raise AssertionError("unreachable")
+
 def call_openai(prompt: str, model: str, max_tokens: int, budget: BudgetTracker | None) -> str:
     _load_env_file()
     api_key = os.environ.get("OPENAI_API_KEY")
@@ -129,11 +151,7 @@ def call_openai(prompt: str, model: str, max_tokens: int, budget: BudgetTracker 
         },
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"OpenAI API error {e.code}: {e.read().decode('utf-8', 'replace')}") from e
+    payload = _post_json(req, "OpenAI")
 
     usage = payload.get("usage", {})
     if budget is not None:
@@ -170,11 +188,7 @@ def call_anthropic(prompt: str, model: str, max_tokens: int, budget: BudgetTrack
         },
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Anthropic API error {e.code}: {e.read().decode('utf-8', 'replace')}") from e
+    payload = _post_json(req, "Anthropic")
 
     usage = payload.get("usage", {})
     if budget is not None:

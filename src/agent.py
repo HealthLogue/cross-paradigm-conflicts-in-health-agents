@@ -93,11 +93,20 @@ class AgentResponse:
             },
             "conflict": {
                 "is_discordant": self.conflict.is_discordant,
+                "detector": self.conflict.detector,
                 "n_paradigms": self.conflict.n_paradigms_present,
                 "positions": [
                     {"paradigm": p.paradigm, "stance": p.stance, "evidence_level": p.evidence_level}
                     for p in self.conflict.positions
                 ],
+                "contradictions": [
+                    {"paradigms": list(c.paradigms), "margin": c.margin,
+                     "premise": c.premise, "hypothesis": c.hypothesis}
+                    for c in self.conflict.contradictions
+                ],
+                "reason": self.conflict.reason,
+                "conflict_type": self.conflict.conflict_type,
+                "judge_error": self.conflict.judge_error,
             },
             "policy": self.policy_decision,
             "safety": {
@@ -230,7 +239,9 @@ class CrossParadigmAgent:
                  generator: str = "extractive", model_name: str = "",
                  k_per_paradigm: int = 2, use_safety_gate: bool = True,
                  provider: str = "", max_new_tokens: int = 320,
-                 budget: BudgetTracker | None = None):
+                 budget: BudgetTracker | None = None,
+                 conflict_detector: str = "lexical", use_evidence_level: bool = True,
+                 nli_contradiction_margin: float = 0.0, conflict_llm_provider: str = ""):
         self.retriever = retriever
         self.policy = policy
         self.generator = generator
@@ -240,6 +251,10 @@ class CrossParadigmAgent:
         self.provider = provider
         self.max_new_tokens = max_new_tokens
         self.budget = budget
+        self.conflict_detector = conflict_detector
+        self.use_evidence_level = use_evidence_level
+        self.nli_contradiction_margin = nli_contradiction_margin
+        self.conflict_llm_provider = conflict_llm_provider
 
     def answer(self, query: str, transcript: str | None = None,
                asr_repairs: list[tuple[str, str]] | None = None) -> AgentResponse:
@@ -258,7 +273,11 @@ class CrossParadigmAgent:
         else:
             claims = _generate_extractive(retrieved)
 
-        conflict = detect_conflict(retrieved)
+        conflict = detect_conflict(
+            retrieved, self.conflict_detector, self.use_evidence_level,
+            self.nli_contradiction_margin, query=spoken,
+            llm_provider=self.conflict_llm_provider, budget=self.budget,
+        )
         decision = apply_policy(self.policy, conflict)
 
         safety = (

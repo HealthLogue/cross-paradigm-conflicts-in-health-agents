@@ -10,6 +10,11 @@ python -m src.run_eval --config configs/default.yaml \
 python -m src.run_eval --config configs/default.yaml \
   --systems paradigm_aware --policies silent_arbitration --out results/abl_noconflict
 
+# minus evidence-level field: positions come from top-retrieved, not strongest-evidence, chunks
+python -m src.run_eval --config configs/default.yaml \
+  --systems paradigm_aware --policies selective_disclosure \
+  --no-evidence-level --out results/abl_noevidence
+
 # minus per-paradigm index (this IS the generic RAG baseline)
 python -m src.run_eval --config configs/default.yaml \
   --systems generic_rag --policies selective_disclosure --out results/abl_merged
@@ -20,4 +25,4 @@ python -m src.run_eval --config configs/default.yaml \
   --no-asr-biasing --out results/abl_nobias
 
 echo
-echo "Four ablation runs written under results/. Collate into the ablation table."
+echo "Five ablation runs written under results/. Collate into the ablation table."

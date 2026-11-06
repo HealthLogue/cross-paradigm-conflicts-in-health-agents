@@ -8,6 +8,9 @@ transcripts plus a metrics CSV whose columns match the paper's results table.
     python -m src.run_eval --policies silent_arbitration selective_disclosure
     python -m src.run_eval --no-asr-biasing   # the ablation row
     python -m src.run_eval --nli              # real NLI entailment instead of lexical proxy
+    python -m src.run_eval --conflict-detector nli   # NLI conflict detector instead of stance cues
+    python -m src.run_eval --conflict-detector llm --budget-usd 1   # question-aware LLM judge (billed)
+    python -m src.run_eval --no-evidence-level       # the "- evidence-level field" ablation row
     python -m src.run_eval --llm-judge        # LLM judge alongside (not instead of) lexical rubric_score
 """
 
@@ -23,7 +26,7 @@ from .asr import entity_accuracy, load_lexicon, transcribe
 from .build_evalset import load_evalset
 from .llm_clients import BudgetExceeded, BudgetTracker
 from .llm_judge import llm_rubric_score, opposite_provider
-from .metrics import compute_all
+from .metrics import bootstrap_metric_cis, compute_all
 from .provenance import load_corpus
 from .retrieve import build_retriever
 
@@ -74,6 +77,11 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
                use_biasing: bool, use_safety: bool, out_dir: Path, supports_fn=None,
                budget: BudgetTracker | None = None, use_llm_judge: bool = False,
                seed: int | None = None) -> dict:
+    conflict_cfg = config.get("conflict", {})
+    detector = conflict_cfg.get("detector", "lexical")
+    use_evidence_level = bool(conflict_cfg.get("use_evidence_level", True))
+    conflict_llm_provider = (conflict_cfg.get("llm_provider")
+                             or config.get("generation", {}).get("provider", ""))
     retriever = build_retriever(
         system, chunks,
         backend=config.get("retrieval", {}).get("backend", "tfidf"),
@@ -98,12 +106,18 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         provider=provider,
         max_new_tokens=int(generation.get("max_new_tokens", 320)),
         budget=budget,
+        conflict_detector=detector,
+        use_evidence_level=use_evidence_level,
+        nli_contradiction_margin=float(conflict_cfg.get("nli_contradiction_margin", 0.0)),
+        conflict_llm_provider=conflict_llm_provider,
     )
 
     lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
     responses, entity_stats = [], []
 
     tag = f"{system}__{policy}" + ("" if use_biasing else "__nobias")
+    tag += "" if detector == "lexical" else f"__{detector}"
+    tag += "" if use_evidence_level else "__noevidence"
     tag += f"__seed{seed}" if seed is not None else ""
     log_path = out_dir / f"transcripts_{tag}.jsonl"
     with log_path.open("w", encoding="utf-8") as log:
@@ -130,13 +144,26 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
             log.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     chunk_index = {c.chunk_id: c for c in chunks}
+    if supports_fn is not None and hasattr(supports_fn, "prefetch"):
+        supports_fn.prefetch([(cl.text, chunk_index[cid].text)
+                              for r in responses for cl in r.claims
+                              for cid in cl.cited_chunk_ids if cid in chunk_index])
     if supports_fn is not None:
         metrics = compute_all(responses, items, chunk_index, supports_fn=supports_fn)
     else:
         metrics = compute_all(responses, items, chunk_index)
+    n_boot = int(config.get("evaluation", {}).get("bootstrap_samples", 0))
+    if n_boot > 0:
+        metrics.update(bootstrap_metric_cis(responses, items, chunk_index, n_boot=n_boot,
+                                            **({"supports_fn": supports_fn} if supports_fn else {})))
     metrics["system"] = system
     metrics["policy"] = policy
     metrics["entailment_backend"] = "nli" if supports_fn is not None else "lexical"
+    metrics["conflict_detector"] = detector
+    metrics["evidence_level_field"] = use_evidence_level
+    if detector == "llm":
+        metrics["conflict_llm_provider"] = conflict_llm_provider
+        metrics["conflict_judge_errors"] = sum(r.conflict.judge_error for r in responses)
     if use_llm_judge:
         generation = config.get("generation", {})
         judge_provider = opposite_provider(generation.get("provider", ""))
@@ -178,7 +205,9 @@ def aggregate_seeds(seed_metrics: list[dict]) -> dict:
         mean = sum(values) / len(values)
         variance = sum((v - mean) ** 2 for v in values) / len(values)
         agg[key] = round(mean, 1)
-        agg[f"{key}_std"] = round(variance ** 0.5, 2)
+        # CI bounds are averaged over seeds; a stdev of a CI bound is noise.
+        if not key.endswith(("_ci_lo", "_ci_hi")):
+            agg[f"{key}_std"] = round(variance ** 0.5, 2)
     agg["n_seeds"] = len(seed_metrics)
     return agg
 
@@ -197,6 +226,13 @@ def main() -> None:
                          help="Use the NLI entailment model (src/entailment.py) for "
                               "citation_precision/unsupported_claim_rate instead of the "
                               "lexical-overlap proxy. Downloads a model on first use.")
+    parser.add_argument("--conflict-detector", choices=("lexical", "nli", "llm"), default=None,
+                         help="Override conflict.detector from the config. 'nli' reuses "
+                              "the --nli entailment model (downloads on first use).")
+    parser.add_argument("--no-evidence-level", action="store_true",
+                         help="Ablation: conflict detection takes each paradigm's top-"
+                              "retrieved chunk instead of its strongest-evidence chunk "
+                              "(sets conflict.use_evidence_level=false).")
     parser.add_argument("--budget-usd", type=float, default=None,
                          help="Hard cap on real spend for this run, only enforced when "
                               "generation.backend is 'api' (src/llm_clients.py). The run "
@@ -208,6 +244,11 @@ def main() -> None:
                               "to evaluation.seeds in the config, or 1). Not a true RNG "
                               "seed -- averages over the api backend's real residual "
                               "run-to-run variance at temperature=0.")
+    parser.add_argument("--nli-cache", default=None,
+                        help="JSONL file of NLI supports() decisions shared across runs (--nli).")
+    parser.add_argument("--conflict-cache", default=None,
+                         help="JSONL file of conflict-judge replies shared across runs "
+                              "(detector=llm). Same prompt -> reused reply, not re-billed.")
     parser.add_argument("--llm-judge", action="store_true",
                          help="Also compute rubric_score_llm_judge (src/llm_judge.py) "
                               "using a judge from the OTHER provider than "
@@ -223,10 +264,21 @@ def main() -> None:
 
     supports_fn = None
     if args.nli:
-        from .entailment import nli_supports
+        from .entailment import nli_prefetch, nli_supports, nli_use_disk_cache
+        nli_supports.prefetch = nli_prefetch
         supports_fn = nli_supports
+        if args.nli_cache:
+            nli_use_disk_cache(args.nli_cache)
 
     config = load_config(args.config)
+    config.setdefault("conflict", {})
+    if args.conflict_detector:
+        config["conflict"]["detector"] = args.conflict_detector
+    if args.no_evidence_level:
+        config["conflict"]["use_evidence_level"] = False
+    if args.conflict_cache:
+        from .llm_conflict import use_disk_cache
+        use_disk_cache(args.conflict_cache)
     data = config.get("data", {})
     corpus_path = args.corpus or data.get("corpus", "data/corpus.jsonl")
     questions_path = args.questions or data.get("questions", "data/questions.jsonl")

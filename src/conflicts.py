@@ -5,20 +5,30 @@ metric is silent-blending rate: the fraction of genuinely discordant items
 where the agent merges paradigms into one recommendation without ever saying
 the paradigms disagree.
 
-The detector here is a deliberately simple lexical stance heuristic so the
-pipeline runs offline. Replacing it with an NLI model (or an LLM judge with a
-hand-validated sample) is an explicit Week 5 task, and the paper should report
-detector quality separately from policy quality.
+Three detectors, chosen by `conflict.detector` in the config:
+  lexical  stance-cue matching per paradigm (the original offline default)
+  nli      cross-paradigm sentence contradiction from the NLI model already
+           used for supports() (src/entailment.py) -- rejected, Table 1r
+  llm      question-aware LLM judge (src/llm_conflict.py), billed
+The paper should report detector quality separately from policy quality
+(`src/validate_conflict_detector.py`, Table 1r in the experiment log).
+
+`use_evidence_level=False` is the "- evidence-level field" ablation: each
+paradigm's position comes from its top-retrieved chunk instead of its
+strongest-evidence chunk, so evidence_rank plays no part in detection.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from itertools import combinations
 
 from .provenance import evidence_rank
 from .retrieve import Retrieved
 
 POLICIES = ("silent_arbitration", "silent_blending", "always_disclose", "selective_disclosure")
+DETECTORS = ("lexical", "nli", "llm")
 
 # Stance cues. Crude on purpose: swap for NLI in Week 5 and measure the delta.
 _SUPPORTS = ("supports", "improves", "reduces", "recommended", "effective", "benefit", "advised")
@@ -34,6 +44,16 @@ class ParadigmPosition:
     best_rank: int
     chunk_ids: list[str] = field(default_factory=list)
     snippet: str = ""
+    in_conflict: bool = False
+
+
+@dataclass
+class Contradiction:
+    """What the nli detector fired on, kept for hand-validation."""
+    paradigms: tuple[str, str]
+    margin: float
+    premise: str
+    hypothesis: str
 
 
 @dataclass
@@ -41,6 +61,11 @@ class ConflictReport:
     is_discordant: bool
     positions: list[ParadigmPosition]
     n_paradigms_present: int
+    detector: str = "lexical"
+    contradictions: list[Contradiction] = field(default_factory=list)
+    reason: str = ""
+    conflict_type: str = ""
+    judge_error: bool = False
 
     @property
     def stances(self) -> set[str]:
@@ -62,22 +87,30 @@ def _stance_of(text: str) -> str:
     return "neutral"
 
 
-def detect_conflict(retrieved: dict[str, list[Retrieved]]) -> ConflictReport:
+def _position_hit(paradigm: str, hits: list[Retrieved], use_evidence_level: bool) -> Retrieved:
+    if not use_evidence_level:
+        return hits[0]
+    return min(hits, key=lambda h: evidence_rank(paradigm, h.chunk.provenance.evidence_level))
+
+
+def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexical",
+                    use_evidence_level: bool = True,
+                    nli_margin: float = 0.0, query: str = "", llm_provider: str = "",
+                    budget=None) -> ConflictReport:
+    if detector not in DETECTORS:
+        raise ValueError(f"Unknown conflict detector {detector!r}. Options: {list(DETECTORS)}")
+
     positions: list[ParadigmPosition] = []
     for paradigm, hits in retrieved.items():
         if not hits:
             continue
-        stances = [_stance_of(h.chunk.text) for h in hits]
-        # The paradigm's position is the stance of its strongest-evidence chunk.
-        ranked = sorted(
-            zip(hits, stances),
-            key=lambda pair: evidence_rank(paradigm, pair[0].chunk.provenance.evidence_level),
-        )
-        best_hit, best_stance = ranked[0]
+        # The paradigm's position is its strongest-evidence chunk (or its
+        # top-retrieved chunk under the evidence-level ablation).
+        best_hit = _position_hit(paradigm, hits, use_evidence_level)
         positions.append(
             ParadigmPosition(
                 paradigm=paradigm,
-                stance=best_stance,
+                stance=_stance_of(best_hit.chunk.text),
                 evidence_level=best_hit.chunk.provenance.evidence_level,
                 best_rank=evidence_rank(paradigm, best_hit.chunk.provenance.evidence_level),
                 chunk_ids=[h.chunk.chunk_id for h in hits],
@@ -89,9 +122,58 @@ def detect_conflict(retrieved: dict[str, list[Retrieved]]) -> ConflictReport:
         is_discordant=False,
         positions=positions,
         n_paradigms_present=len(positions),
+        detector=detector,
     )
-    # Discordant means at least two paradigms present AND taking opposite stances.
-    report.is_discordant = len(report.stances) > 1 and report.n_paradigms_present > 1
+    if detector == "lexical":
+        # Discordant means at least two paradigms present AND taking opposite stances.
+        report.is_discordant = len(report.stances) > 1 and report.n_paradigms_present > 1
+        for p in positions:
+            p.in_conflict = report.is_discordant and p.stance != "neutral"
+        return report
+
+    if detector == "llm":
+        return _detect_llm(report, query, llm_provider, budget)
+
+    from .entailment import nli_max_contradiction
+
+    for a, b in combinations(positions, 2):
+        margin, premise, hypothesis = nli_max_contradiction(a.snippet, b.snippet)
+        if margin > nli_margin:
+            report.contradictions.append(
+                Contradiction((a.paradigm, b.paradigm), round(margin, 3), premise, hypothesis)
+            )
+            a.in_conflict = b.in_conflict = True
+    report.is_discordant = bool(report.contradictions)
+    return report
+
+
+def _detect_llm(report: ConflictReport, query: str, provider: str, budget) -> ConflictReport:
+    from .llm_conflict import judge_conflict
+
+    if not provider:
+        raise ValueError("conflict.detector=llm needs conflict.llm_provider (or an api "
+                         "generation.provider) set to 'openai' or 'anthropic'.")
+    if report.n_paradigms_present < 2:
+        report.reason = "fewer than two paradigms retrieved; not sent to the judge"
+        return report
+    try:
+        judged = judge_conflict(query, report.positions, provider, budget)
+    except (ValueError, TypeError, json.JSONDecodeError) as e:
+        # Malformed reply after a retry: flag it, never hide it as "no conflict".
+        # API/auth/budget errors are not caught -- they should stop the run.
+        print(f"llm conflict detector: judge error on {query[:60]!r}: {e}")
+        report.judge_error = True
+        report.reason = f"JUDGE_ERROR: {e}"[:300]
+        return report
+    report.is_discordant = judged["is_discordant"]
+    report.reason = judged["reason"]
+    report.conflict_type = judged["conflict_type"]
+    for p in report.positions:
+        p.stance = judged["stances"][p.paradigm]
+        p.in_conflict = report.is_discordant and p.stance != "neutral"
+    if report.is_discordant and not any(p.in_conflict for p in report.positions):
+        for p in report.positions:  # judge said "disagree" but tagged nobody: disclose all
+            p.in_conflict = True
     return report
 
 
@@ -137,10 +219,11 @@ def apply_policy(policy: str, report: ConflictReport) -> dict:
     if not report.is_discordant:
         return {"disclose": False, "blended": False, "disclosure_text": "", "burden_sentences": 0}
 
-    differing = [p for p in report.positions if p.stance != "neutral"]
+    differing = [p for p in report.positions if p.in_conflict]
     lines = ["These health systems do not agree here."]
     lines += [
-        f"{p.paradigm.capitalize()} sources {p.stance} this "
+        f"{p.paradigm.capitalize()} sources "
+        f"{p.stance + ' this' if p.stance != 'neutral' else 'take a different position'} "
         f"(evidence level: {p.evidence_level.replace('_', ' ')})."
         for p in differing
     ]
