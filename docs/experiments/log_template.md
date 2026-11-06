@@ -1366,3 +1366,49 @@ only one. Even with the gate off, generic_rag finds a gold chunk more often (82 
 because paradigm_aware spends 2 of its 6 slots on the paradigm the question does not need,
 while generic_rag can spend 3 slots on each needed paradigm. Whether gate-off changes
 silent blending on the test set is not known: that needs one paid run, not yet done.
+
+### Audit 2026-11-06: why paradigm_aware ties generic_rag (no new paid runs, nothing tuned)
+
+Free code + data audit after Phase 9 (Table 1v) and Step 2 (Table 1x).
+
+**Bug 1 (main): the routing gate scores the wrong thing.** With `backend: hybrid`, each
+paradigm's score is its own index's RRF fusion score (`RRF_K=1`). That number only says how
+well BM25 and dense agree on the top chunk *inside that paradigm's index*: 1.0 = both rank it
+1st, 0.5 = only one method returns it. It does not say how relevant the paradigm is to the
+question, and scores from different indexes are not comparable. Observed top scores take only
+~12 discrete values (1.0, 0.8333, 0.75, 0.7, 0.6667, ...). So `absolute_min=0.5918` means
+"BM25 and dense roughly agree", and `relative_pct` compares unrelated numbers. Test split,
+retrieval only (gate off, every paradigm's top score vs. gold `relevant_paradigms`):
+
+| | Value |
+|---|---:|
+| AUROC: top RRF score separates relevant vs. irrelevant paradigm | 0.711 |
+| Relevant paradigms that pass the gate | 82.7% |
+| Irrelevant paradigms that pass the gate | 57.7% |
+
+Dev split only (16 items, the place to pick a fix): RRF AUROC 0.629, raw dense max-cosine of
+each paradigm's index (comparable across indexes) AUROC 0.879. Candidate fix, to be built and
+picked on dev only.
+
+**Bug 2: unequal, fixed slot budget.** paradigm_aware always takes `k_per_paradigm=2` from each
+kept paradigm, so an irrelevant paradigm costs 2 of 6 slots, while generic_rag can put 3+ in
+one needed paradigm (Table 1x: gold chunk 78 vs 82 of 87 even with the gate off).
+
+**Bug 3 (metric): `recall_at_k` sorts paradigm_aware hits across indexes by raw RRF score.**
+Those scores are not comparable across indexes (many ties at 1.0), so which 5 of its 6 hits
+count is arbitrary. generic_rag sorts within one index. Recall@5 (78.1 vs 87.3) is therefore
+not a fair comparison for paradigm_aware. Not changed yet; any change will be logged.
+
+**Design issue 4: the conflict judge sees each paradigm's strongest-evidence chunk, not the
+chunk that best answers the question.** Same for both systems, but it hurts most when the
+paradigm has few retrieved chunks.
+
+**Checked and fine:** 0 missing gold chunk ids; every discordant item's gold chunks cover all
+its relevant paradigms; both systems use the same hybrid backend, the same generator prompt
+(sources carry paradigm + evidence labels in both), the same judge and policy code. Corpus:
+allopathic 288, ayurveda 210, fitness 212 chunks.
+
+**Implication:** Phase 9 tested a paradigm_aware retriever whose routing gate is close to
+random on relevance. That is a bug in our implementation, not evidence against the idea. The
+Phase 9 numbers stay as reported. A fixed retriever must be designed on dev, frozen, and then
+run once on test (staged: 1 seed first).
