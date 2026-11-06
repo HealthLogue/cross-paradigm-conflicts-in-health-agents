@@ -10,7 +10,9 @@ separately from retrieval quality:
 Writes a per-item CSV with the sentence pair each NLI decision fired on, so a
 person can read whether a flagged "contradiction" is a real cross-paradigm
 disagreement or an artefact. Dev split only: never point this at the frozen
-test set to choose a detector or margin.
+test set to choose a detector or margin. The one allowed test-split use is
+`--questions data/questions_test.jsonl --gold-only`, a read-only diagnostic
+that splits Phase 9 conflict misses into judge vs. retrieval (Table 1w).
 
     python -m src.validate_conflict_detector --config configs/default.yaml
     python -m src.validate_conflict_detector --detectors llm --llm-provider anthropic --budget-usd 1
@@ -73,7 +75,16 @@ def main() -> None:
                         help="Provider for --detectors llm (default: conflict.llm_provider).")
     parser.add_argument("--budget-usd", type=float, default=None,
                         help="Hard spend cap for the llm detector (always set it).")
+    parser.add_argument("--questions", default=None,
+                        help="Eval items (default: data.questions from the config).")
+    parser.add_argument("--gold-only", action="store_true",
+                        help="Skip the pipeline setting; score gold chunks only.")
+    parser.add_argument("--conflict-cache", default=None,
+                        help="JSONL cache of llm judge replies (shared with run_eval).")
     args = parser.parse_args()
+    if args.conflict_cache:
+        from .llm_conflict import use_disk_cache
+        use_disk_cache(args.conflict_cache)
 
     config = load_config(args.config)
     data, retrieval = config.get("data", {}), config.get("retrieval", {})
@@ -82,7 +93,7 @@ def main() -> None:
     budget = BudgetTracker(args.budget_usd) if args.budget_usd is not None else None
     variants = [(d, ev) for ev in (True, False) for d in args.detectors]
     chunks = load_corpus(data.get("corpus", "data/corpus.jsonl"))
-    items = load_evalset(data.get("questions", "data/questions.jsonl"))
+    items = load_evalset(args.questions or data.get("questions", "data/questions.jsonl"))
     chunk_index = {c.chunk_id: c for c in chunks}
     lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
     transcripts = [
@@ -90,7 +101,7 @@ def main() -> None:
                    use_biasing=True).text
         for i in items
     ]
-    print(f"Dev split: {len(items)} items. NLI contradiction margin: {margin}")
+    print(f"Items: {len(items)}. NLI contradiction margin: {margin}")
 
     summary, per_item = [], {i["id"]: {"item_id": i["id"], "agreement_label": i["agreement_label"]}
                              for i in items}
@@ -109,7 +120,7 @@ def main() -> None:
                 per_item[item["id"]].update(
                     {f"gold_{k}": v for k, v in _top_contradiction(report).items()})
 
-        for system in ("generic_rag", "paradigm_aware"):
+        for system in () if args.gold_only else ("generic_rag", "paradigm_aware"):
             retriever = build_retriever(
                 system, chunks, backend=retrieval.get("backend", "tfidf"),
                 model_name=retrieval.get("model", ""),

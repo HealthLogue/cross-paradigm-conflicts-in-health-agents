@@ -1309,3 +1309,24 @@ are where the paper's analysis section comes from.
 - Expected:
 - Observed:
 - Next:
+
+### Table 1w: LLM judge on gold chunks, frozen test set (diagnostic, nothing tuned)
+
+Splits the Phase 9 conflict misses into "judge" vs. "retrieval". Positions are built
+from each item's `gold_chunk_ids`, so retrieval cannot hide a disagreement. Same
+judge, prompt v3, and Claude Haiku as Phase 9; no prompt or threshold was changed
+after this run. Command:
+`python -m src.validate_conflict_detector --questions data/questions_test.jsonl --gold-only --detectors llm --llm-provider anthropic --budget-usd 1 --conflict-cache results/phase9/conflict_judge_cache.jsonl --out results/phase9_gold_judge`.
+Spend $0.42, 175 calls, 0 judge errors.
+
+| Input to judge | Evidence-level field | TP | FP | FN | Conflict F1 |
+|---|---|---:|---:|---:|---:|
+| Gold chunks | on | 66 | 17 | 21 | 77.6 |
+| Gold chunks | off | 65 | 18 | 22 | 76.5 |
+| Pipeline, paradigm-aware (Table 1v) | on | 32 | 17 | 55 | 47.1 |
+
+Reading: with the right chunks the judge finds 66 of 87 real conflicts; through the
+pipeline it finds 32. Most of the gap is retrieval / chunk selection, not the judge.
+All 17 gold-chunk false alarms are on concordant items; 14 of them are typed
+`evidence_level_gap`, the same pattern seen in the pipeline run. Not yet human-checked
+(kappa pass open), and single-seed for the judge (judge replies are cached).
