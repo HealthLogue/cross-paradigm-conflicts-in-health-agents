@@ -105,6 +105,18 @@ class _Index:
         top = np.argsort(-scores)[:k]
         return [Retrieved(self.chunks[i], float(scores[i])) for i in top if scores[i] > 0]
 
+    def dense_max(self, query: str) -> float:
+        """Best raw cosine between the query and any chunk in this index.
+
+        Used as the routing signal (routing_score="dense_max"): unlike the
+        hybrid RRF score, cosine against normalized embeddings is on the same
+        scale for every index, so it can be compared across paradigms.
+        """
+        if self._empty or self._encoder is None:
+            return 0.0
+        q = self._encoder.encode([query], normalize_embeddings=True)
+        return float((self._matrix @ q.T).max())
+
     def _search_hybrid(self, query: str, k: int) -> list[Retrieved]:
         bm25_scores = np.asarray(self._bm25.get_scores(_tokenize(query)))
         dense_q = self._encoder.encode([query], normalize_embeddings=True)
@@ -167,15 +179,24 @@ class ParadigmAwareRetriever:
     name = "paradigm_aware"
 
     def __init__(self, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "",
-                 relative_pct: float = 0.35, absolute_min: float = 0.0, **_ignored):
+                 relative_pct: float = 0.35, absolute_min: float = 0.0,
+                 routing_score: str = "rrf_top", slot_split: str = "per_paradigm", **_ignored):
         self.indices = {
             p: _Index([c for c in chunks if c.paradigm == p], backend, model_name)
             for p in PARADIGMS
         }
         self.relative_pct = relative_pct
         self.absolute_min = absolute_min
+        if routing_score not in ("rrf_top", "dense_max"):
+            raise ValueError(f"Unknown routing_score {routing_score!r}")
+        if slot_split not in ("per_paradigm", "even_total"):
+            raise ValueError(f"Unknown slot_split {slot_split!r}")
+        self.routing_score = routing_score
+        self.slot_split = slot_split
 
     def retrieve(self, query: str, k_per_paradigm: int = 3) -> dict[str, list[Retrieved]]:
+        if self.routing_score == "dense_max":
+            return self._retrieve_dense_routed(query, k_per_paradigm)
         hits_by_paradigm = {p: idx.search(query, k_per_paradigm) for p, idx in self.indices.items()}
         forced = _keyword_forced_paradigms(query)
         top_scores = [hits[0].score for hits in hits_by_paradigm.values() if hits]
@@ -190,6 +211,35 @@ class ParadigmAwareRetriever:
             ) else [])
             for p, hits in hits_by_paradigm.items()
         }
+
+    def _retrieve_dense_routed(self, query: str, k_per_paradigm: int) -> dict[str, list[Retrieved]]:
+        """Audit fix (log_template.md, retrieval audit): the "rrf_top" gate
+        compares per-index RRF scores, which measure BM25/dense rank
+        agreement inside one index, not how relevant that paradigm is to
+        the query. Here the gate uses each index's max dense cosine (same
+        scale everywhere), and with slot_split="even_total" the
+        k_per_paradigm * len(PARADIGMS) budget generic_rag gets is shared
+        among the kept paradigms instead of fixed per paradigm.
+        Ranking within a paradigm is still hybrid RRF.
+        """
+        relevance = {p: idx.dense_max(query) for p, idx in self.indices.items()}
+        forced = _keyword_forced_paradigms(query)
+        best = max(relevance.values()) if relevance else 0.0
+        kept = [p for p in PARADIGMS
+                if p in forced
+                or (relevance[p] >= self.absolute_min and relevance[p] >= self.relative_pct * best)]
+        if not kept:
+            kept = [max(relevance, key=relevance.get)]
+
+        slots = {p: k_per_paradigm for p in kept}
+        if self.slot_split == "even_total":
+            total = k_per_paradigm * len(PARADIGMS)
+            base, extra = divmod(total, len(kept))
+            by_relevance = sorted(kept, key=lambda p: -relevance[p])
+            slots = {p: base + (1 if i < extra else 0) for i, p in enumerate(by_relevance)}
+
+        return {p: (self.indices[p].search(query, slots[p]) if p in slots else [])
+                for p in PARADIGMS}
 
 
 class MergedRetriever:
@@ -299,8 +349,10 @@ RETRIEVERS = {
 
 
 def build_retriever(name: str, chunks: list[Chunk], backend: str = "tfidf", model_name: str = "",
-                     relative_pct: float = 0.35, absolute_min: float = 0.0):
+                     relative_pct: float = 0.35, absolute_min: float = 0.0,
+                     routing_score: str = "rrf_top", slot_split: str = "per_paradigm"):
     if name not in RETRIEVERS:
         raise ValueError(f"Unknown retriever {name!r}. Options: {sorted(RETRIEVERS)}")
     return RETRIEVERS[name](chunks, backend, model_name,
-                             relative_pct=relative_pct, absolute_min=absolute_min)
+                             relative_pct=relative_pct, absolute_min=absolute_min,
+                             routing_score=routing_score, slot_split=slot_split)
