@@ -45,6 +45,9 @@ class ParadigmPosition:
     chunk_ids: list[str] = field(default_factory=list)
     snippet: str = ""
     in_conflict: bool = False
+    # (chunk_id, evidence_level, text) for every retrieved chunk, in retrieval
+    # order; filled only under conflict.judge_chunks="all".
+    sources: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -96,9 +99,11 @@ def _position_hit(paradigm: str, hits: list[Retrieved], use_evidence_level: bool
 def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexical",
                     use_evidence_level: bool = True,
                     nli_margin: float = 0.0, query: str = "", llm_provider: str = "",
-                    budget=None) -> ConflictReport:
+                    budget=None, judge_chunks: str = "position") -> ConflictReport:
     if detector not in DETECTORS:
         raise ValueError(f"Unknown conflict detector {detector!r}. Options: {list(DETECTORS)}")
+    if judge_chunks not in ("position", "all"):
+        raise ValueError(f"Unknown judge_chunks {judge_chunks!r}")
 
     positions: list[ParadigmPosition] = []
     for paradigm, hits in retrieved.items():
@@ -115,6 +120,11 @@ def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexi
                 best_rank=evidence_rank(paradigm, best_hit.chunk.provenance.evidence_level),
                 chunk_ids=[h.chunk.chunk_id for h in hits],
                 snippet=best_hit.chunk.text,
+                # Retrieval audit, issue 4: one strongest-evidence chunk is
+                # often not the one that answers the question, so "all" shows
+                # the judge every retrieved chunk with its evidence level.
+                sources=([(h.chunk.chunk_id, h.chunk.provenance.evidence_level, h.chunk.text)
+                          for h in hits] if judge_chunks == "all" else []),
             )
         )
 

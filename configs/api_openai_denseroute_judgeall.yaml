@@ -1,0 +1,72 @@
+# Option B + judge sees all retrieved chunks (audit issue 4).
+# Retrieval-audit fix, option B (dev split only until frozen): routing gate scores
+# each paradigm by its max dense cosine (comparable across indexes) instead of the
+# per-index hybrid RRF score, and the 6-chunk budget generic_rag gets is shared
+# among kept paradigms (slot_split: even_total). relative_pct 0.55 chosen by a
+# rule fixed before any run: the largest 0.05-grid value that keeps 100% of
+# relevant paradigms on the 16 dev items (min relevant ratio there = 0.575),
+# absolute_min off. Recall-first, per the mentor's recall-bias instruction.
+#
+# Phase 8+ generative eval: OpenAI backend.
+#
+# Full copy of default.yaml (this repo's configs are flat, no includes) with
+# generation.backend switched to "api". Local "hf" (Qwen2.5-7B-Instruct)
+# doesn't fit in memory on the dev machine -- this and api_anthropic.yaml are
+# the real Week 5/Phase 8 swap-in instead (src/llm_clients.py). Billed --
+# always pass --budget-usd to src/run_eval.py. 2026-11-03: ~$20 total across
+# OpenAI + Anthropic for this eval pass, split across the two provider runs.
+# See docs/decisions/2026-10_step3_decision_log.md Decision 7 (no
+# Qwen/third-party provider).
+
+data:
+  corpus: data/corpus.jsonl
+  questions: data/questions.jsonl
+  questions_test: data/questions_test.jsonl
+
+retrieval:
+  backend: hybrid
+  model: sentence-transformers/all-MiniLM-L6-v2
+  k_per_paradigm: 2
+  routing_relative_pct: 0.55
+  routing_absolute_min: 0.0
+  routing_score: dense_max
+  slot_split: even_total
+
+generation:
+  backend: api
+  provider: openai
+  openai_model: gpt-4o-mini
+  max_new_tokens: 600
+
+conflict:
+  policy: selective_disclosure
+  # llm = question-aware LLM judge, prompt v3 (src/llm_conflict.py; dev
+  # hand-check in docs/experiments/log_template.md Table 1t). Billed: pass
+  # --budget-usd. lexical = stance-cue regex (free, offline; reported next to
+  # llm as the old-proxy row). nli = pairwise contradiction (rejected, Table 1r).
+  detector: llm
+  nli_contradiction_margin: 0.0
+  # Fixed to the judge that was hand-checked (anthropic claude-haiku-4-5), so
+  # the detector is the same whichever provider generates the answer.
+  llm_provider: anthropic
+  # false = the "- evidence-level field" ablation (scripts/run_ablations.sh)
+  use_evidence_level: true
+  # Audit issue 4 (Table 1aa): "all" = judge sees every retrieved chunk per
+  # paradigm with its evidence level; "position" = one strongest-evidence chunk.
+  judge_chunks: all
+
+safety:
+  enabled: true
+
+asr:
+  lexicon_path: data/lexicon/ayurveda_terms.csv
+  whisper_model: small
+  use_biasing: true
+  fuzzy_cutoff: 0.86
+
+evaluation:
+  seeds: 3
+  bootstrap_samples: 2000
+
+output:
+  dir: results/audit_dev/judge_all

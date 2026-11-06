@@ -1482,3 +1482,39 @@ B misses (exact McNemar p = 0.50); A vs generic 13 vs 9 (p = 0.52); B vs the Pha
 gate 8 vs 3 (p = 0.23). Reading: fixing the gate moves paradigm-aware from a tie to ahead of
 generic RAG on every conflict metric and on paradigm F1, but the gap is not statistically
 significant at n=87. A and B make near-identical conflict decisions (1 vs 1 disagreement).
+
+### Table 1aa: which chunk the conflict judge sees (audit issue 4), dev only
+
+Rule fixed before the run: on top of option B, compare (current) one strongest-evidence
+chunk per paradigm, (C1) the top-retrieved chunk (`--no-evidence-level`, same switch as the
+Phase 9 ablation: it changes only which chunk is shown; the evidence level is still in the
+judge prompt), and (C2) every retrieved chunk per paradigm with its evidence level
+(`conflict.judge_chunks: all`, `configs/api_openai_denseroute_judgeall.yaml`). Pick the best
+dev conflict F1 that does not raise false disclosure; on a tie, C2, because it shows the
+judge both the most relevant and the strongest-evidence chunk.
+
+Side note: in "position" mode `format_sources` labels the snippet with `chunk_ids[0]` (the
+top-retrieved id) even when the snippet is the strongest-evidence chunk, so the judge can
+see a mismatched id. Left unchanged so Phase 9 cache keys and numbers stay reproducible;
+C2 labels every chunk with its own id.
+
+Results (16 dev items, 7 discordant / 9 concordant; option B routing; GPT-4o-mini; Claude
+Haiku judge, prompt v3; selective disclosure; 3 seeds, identical conflict decisions across
+seeds; 0 judge errors; spend $0.032 C1 + $0.074 C2):
+
+| Judge sees per paradigm | Conflict F1 | Silent blending | False disclosure | Paradigm F1 | Cit. prec. | Esc. recall / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|
+| current: strongest-evidence chunk (`results/audit_dev/dense_route`) | 60.0 | 57.1 | 0.0 | 89.8 | 29.9 | 100.0 / 18.2 |
+| C1: top-retrieved chunk (`results/audit_dev/judge_top`) | 54.5 | 57.1 | 11.1 | 89.1 | 33.9 | 100.0 / 18.2 |
+| C2: all retrieved chunks (`results/audit_dev/judge_all`) | 61.5 | 42.9 | 22.2 | 89.8 | 34.1 | 100.0 / 18.2 |
+
+Items that changed (seed 0): C2 catches q014 (discordant, chronic insomnia; the strongest-
+evidence chunks were pediatric guidelines) but raises false alarms on q004 (concordant back
+pain; its own reason says the positions are "compatible" yet labels `recommendation_conflicts`)
+and q005 (single-paradigm chest-pain red flag, `evidence_level_gap`). C1 raises one false alarm
+on q008 (concordant stress, `mechanism_differs`).
+
+Verdict under the pre-stated rule: neither C1 nor C2 qualifies (both raise false
+disclosure), so the strongest-evidence chunk stays. Not run on the test split. 1-2 item
+moves on 7/9 items are within noise, so this neither supports nor rules out C2; the q004
+case suggests the judge's discordance label and reason can disagree.
