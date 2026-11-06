@@ -1450,3 +1450,35 @@ discordant items, so dev cannot pick between A and B on the headline metric. B r
 gold chunk more often (13 vs 11) and has the best paradigm F1; its citation precision is
 lower (n=16, not significant). The 16-item dev win over generic RAG did not survive the test
 split in Phase 9, so none of this predicts the test result.
+
+### Table 1z: routing fix A and B on the frozen test split (1 seed each, decided before the run)
+
+Both rows were fixed before any test number was seen (Table 1y) and are reported whatever
+they show. 315 items, GPT-4o-mini, LLM judge v3, selective_disclosure, seed 0
+(`results/audit_test/{nogate,dense_route}/`). Spend: A $0.61, B $0.57 (cap $2 each), 0 judge
+errors. Phase 9 rows are the 3-seed means from Table 1v; their conflict metrics have std 0
+across seeds, so seed 0 is directly comparable.
+
+| System | Conflict F1 | Silent blending [95% CI] | False disclosure [95% CI] | Paradigm F1 | Citation precision | Recall@5* | Escalation recall / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| generic RAG (Phase 9) | 45.8 | 62.1 [51.2–72.0] | 10.5 [6.8–14.5] | 86.8 | 36.3 | 87.3 | 50.7 / 7.4 |
+| paradigm-aware, RRF gate (Phase 9) | 47.1 | 63.2 [52.8–73.1] | 7.5 [4.1–11.1] | 83.1 | 37.6 | 78.1 | 50.7 / 7.4 |
+| A: paradigm-aware, no gate | 51.7 | 57.5 [46.4–67.9] | 8.3 [4.9–12.1] | 88.7 | 36.1 | 80.0 | 50.7 / 7.4 |
+| B: paradigm-aware, dense gate + shared slots | 52.5 | 57.5 [46.3–68.0] | 7.5 [4.2–11.2] | 88.5 | 37.2 | 81.0 | 50.7 / 7.4 |
+
+*Recall@5 still uses the global score sort flagged in the audit; not comparable across rows.
+
+Counts on the 87 discordant / 81 concordant items:
+
+| System | Conflicts flagged | False flags (concordant) | All needed paradigms | Any gold chunk |
+|---|---:|---:|---:|---:|
+| generic RAG | 33 | 16 | 73 | 82 |
+| RRF gate | 32 | 12 | 64 | 71 |
+| A | 37 | 13 | 87 | 78 |
+| B | 37 | 12 | 87 | 78 |
+
+Paired on discordant items: B catches 12 that generic RAG misses, generic RAG catches 8 that
+B misses (exact McNemar p = 0.50); A vs generic 13 vs 9 (p = 0.52); B vs the Phase 9 RRF
+gate 8 vs 3 (p = 0.23). Reading: fixing the gate moves paradigm-aware from a tie to ahead of
+generic RAG on every conflict metric and on paradigm F1, but the gap is not statistically
+significant at n=87. A and B make near-identical conflict decisions (1 vs 1 disagreement).
