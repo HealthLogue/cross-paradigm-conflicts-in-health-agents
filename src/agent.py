@@ -241,7 +241,8 @@ class CrossParadigmAgent:
                  provider: str = "", max_new_tokens: int = 320,
                  budget: BudgetTracker | None = None,
                  conflict_detector: str = "lexical", use_evidence_level: bool = True,
-                 nli_contradiction_margin: float = 0.0, conflict_llm_provider: str = ""):
+                 nli_contradiction_margin: float = 0.0, conflict_llm_provider: str = "",
+                 conflict_judge_chunks: str = "position"):
         self.retriever = retriever
         self.policy = policy
         self.generator = generator
@@ -255,6 +256,7 @@ class CrossParadigmAgent:
         self.use_evidence_level = use_evidence_level
         self.nli_contradiction_margin = nli_contradiction_margin
         self.conflict_llm_provider = conflict_llm_provider
+        self.conflict_judge_chunks = conflict_judge_chunks
 
     def answer(self, query: str, transcript: str | None = None,
                asr_repairs: list[tuple[str, str]] | None = None) -> AgentResponse:
@@ -277,6 +279,7 @@ class CrossParadigmAgent:
             retrieved, self.conflict_detector, self.use_evidence_level,
             self.nli_contradiction_margin, query=spoken,
             llm_provider=self.conflict_llm_provider, budget=self.budget,
+            judge_chunks=self.conflict_judge_chunks,
         )
         decision = apply_policy(self.policy, conflict)
 

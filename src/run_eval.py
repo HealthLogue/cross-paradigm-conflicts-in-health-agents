@@ -112,6 +112,7 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
         use_evidence_level=use_evidence_level,
         nli_contradiction_margin=float(conflict_cfg.get("nli_contradiction_margin", 0.0)),
         conflict_llm_provider=conflict_llm_provider,
+        conflict_judge_chunks=conflict_cfg.get("judge_chunks", "position"),
     )
 
     lexicon = load_lexicon(config.get("asr", {}).get("lexicon_path"))
@@ -165,6 +166,7 @@ def run_system(system: str, policy: str, items: list[dict], chunks, config: dict
     metrics["evidence_level_field"] = use_evidence_level
     if detector == "llm":
         metrics["conflict_llm_provider"] = conflict_llm_provider
+        metrics["conflict_judge_chunks"] = conflict_cfg.get("judge_chunks", "position")
         metrics["conflict_judge_errors"] = sum(r.conflict.judge_error for r in responses)
     if use_llm_judge:
         generation = config.get("generation", {})
