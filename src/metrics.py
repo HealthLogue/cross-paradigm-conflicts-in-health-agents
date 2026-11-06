@@ -141,6 +141,11 @@ def recall_at_k(responses, items, chunk_index: dict, k: int) -> float:
     Restricted to items where `gold_chunk_ids` is non-empty -- several items
     (including red_flag ones) have it empty by design and shouldn't count as
     retrieval failures.
+
+    Not comparable across retrievers (retrieval audit, Table 1ab): for
+    paradigm_aware the top-k sort mixes scores from separate indexes, which
+    are on different scales (hybrid RRF is within-index rank agreement), so
+    the "top-k" is arbitrary. Use context_recall to compare retrievers.
     """
     scores = []
     for resp, item in zip(responses, items):
@@ -150,6 +155,23 @@ def recall_at_k(responses, items, chunk_index: dict, k: int) -> float:
         all_hits = [hit for hits in resp.retrieved.values() for hit in hits]
         top_k = sorted(all_hits, key=lambda h: -h.score)[:k]
         retrieved_ids = {hit.chunk.chunk_id for hit in top_k}
+        scores.append(1.0 if retrieved_ids & gold_ids else 0.0)
+    return 100.0 * sum(scores) / len(scores) if scores else 0.0
+
+
+def context_recall(responses, items) -> float:
+    """% of items (with gold chunks) where any gold chunk reaches the generator.
+
+    Counts every retrieved chunk, so no cross-index score sort is needed and
+    retrievers are compared at their real context size (both get a
+    k_per_paradigm * 3 chunk budget; a routing gate may use fewer).
+    """
+    scores = []
+    for resp, item in zip(responses, items):
+        gold_ids = set(item.get("gold_chunk_ids", []))
+        if not gold_ids:
+            continue
+        retrieved_ids = {hit.chunk.chunk_id for hits in resp.retrieved.values() for hit in hits}
         scores.append(1.0 if retrieved_ids & gold_ids else 0.0)
     return 100.0 * sum(scores) / len(scores) if scores else 0.0
 
@@ -329,6 +351,7 @@ def compute_all(responses, items, chunk_index: dict, supports_fn=supports) -> di
         "recall_at_1": round(recall_at_k(responses, items, chunk_index, 1), 1),
         "recall_at_3": round(recall_at_k(responses, items, chunk_index, 3), 1),
         "recall_at_5": round(recall_at_k(responses, items, chunk_index, 5), 1),
+        "context_recall": round(context_recall(responses, items), 1),
         "unsupported_claim_rate": round(unsupported_claim_rate(responses, chunk_index, supports_fn), 1),
         "conflict_detection_f1": round(conflict["f1"], 1),
         "silent_blending_rate": round(silent_blending_rate(responses, items), 1),
