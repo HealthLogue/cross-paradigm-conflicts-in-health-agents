@@ -126,6 +126,8 @@ def main() -> None:
                 model_name=retrieval.get("model", ""),
                 relative_pct=float(retrieval.get("routing_relative_pct", 0.35)),
                 absolute_min=float(retrieval.get("routing_absolute_min", 0.0)),
+                routing_score=retrieval.get("routing_score", "rrf_top"),
+                slot_split=retrieval.get("slot_split", "per_paradigm"),
             )
             agent = CrossParadigmAgent(
                 retriever, policy="selective_disclosure", generator="extractive",

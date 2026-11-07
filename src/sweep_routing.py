@@ -10,14 +10,13 @@ why -- the recall-bias instruction from our mentor is a usability judgment,
 not a number this script can derive on its own.
 
 Usage:
-    python -m src.sweep_routing --config configs/default.yaml
+    python -m src.sweep_routing --backend hybrid --k-per-paradigm 2
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
-import json
 from pathlib import Path
 
 import numpy as np
@@ -88,9 +87,11 @@ def _observed_top_scores(chunks, items, transcripts: list[str], backend: str, mo
 def _run_point(chunks, items, transcripts: list[str], backend: str, model_name: str,
                 k_per_paradigm: int, relative_pct: float, absolute_min: float,
                 conflict_detector: str = "lexical",
-                llm_provider: str = "", budget: BudgetTracker | None = None) -> dict:
+                llm_provider: str = "", budget: BudgetTracker | None = None,
+                routing_score: str = "rrf_top", slot_split: str = "per_paradigm") -> dict:
     retriever = ParadigmAwareRetriever(chunks, backend=backend, model_name=model_name,
-                                        relative_pct=relative_pct, absolute_min=absolute_min)
+                                        relative_pct=relative_pct, absolute_min=absolute_min,
+                                        routing_score=routing_score, slot_split=slot_split)
     agent = CrossParadigmAgent(retriever, policy="selective_disclosure",
                                 generator="extractive", k_per_paradigm=k_per_paradigm,
                                 use_safety_gate=False, conflict_detector=conflict_detector,
@@ -154,6 +155,9 @@ def main() -> None:
     parser.add_argument("--conflict-detector", choices=("lexical", "nli", "llm"), default="lexical",
                          help="Blend/false-disclosure depend on the detector, so re-sweep "
                               "with the one the headline runs will use.")
+    parser.add_argument("--routing-score", choices=("rrf_top", "dense_max"), default="rrf_top",
+                        help="dense_max + --slot-split even_total sweeps option B (Table 1y).")
+    parser.add_argument("--slot-split", choices=("per_paradigm", "even_total"), default="per_paradigm")
     parser.add_argument("--out", default="results/routing_sweep.csv")
     parser.add_argument("--plot", default="results/routing_sweep.png")
     args = parser.parse_args()
@@ -186,7 +190,8 @@ def main() -> None:
         for absolute_min in absolute_grid:
             rows.append(_run_point(chunks, items, transcripts, args.backend, args.model,
                                     args.k_per_paradigm, relative_pct, absolute_min,
-                                    args.conflict_detector, llm_provider, budget))
+                                    args.conflict_detector, llm_provider, budget,
+                                    args.routing_score, args.slot_split))
 
     generic_rag_point = _generic_rag_baseline(chunks, items, transcripts, args.backend, args.model,
                                               args.k_per_paradigm, args.conflict_detector,

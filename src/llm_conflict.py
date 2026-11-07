@@ -46,9 +46,11 @@ def use_disk_cache(path: str | Path) -> None:
     _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
     if _CACHE_FILE.exists():
         for line in _CACHE_FILE.read_text(encoding="utf-8").splitlines():
-            if line.strip():
+            try:
                 row = json.loads(line)
-                _CACHE[row["key"]] = row["judgment"]
+            except ValueError:
+                continue  # a line cut short by a kill or a concurrent writer
+            _CACHE[row["key"]] = row["judgment"]
 
 
 def _prompt() -> str:
@@ -95,7 +97,10 @@ def parse_judgment(text: str, paradigms: list[str]) -> dict:
     if not isinstance(parsed.get("is_discordant"), bool):
         raise ValueError(f"Conflict judge gave no boolean is_discordant: {text!r}")
     stances = {p: "neutral" for p in paradigms}
-    for pos in parsed.get("positions", []) or []:
+    positions = parsed.get("positions", []) or []
+    if not isinstance(positions, list) or not all(isinstance(p, dict) for p in positions):
+        raise ValueError(f"Conflict judge gave malformed positions: {text!r}")
+    for pos in positions:
         paradigm = str(pos.get("paradigm", "")).strip().lower()
         stance = str(pos.get("stance", "")).strip().lower()
         if paradigm in stances and stance in _STANCES:

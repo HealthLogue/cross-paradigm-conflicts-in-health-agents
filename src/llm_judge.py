@@ -79,7 +79,10 @@ def _parse_verdicts(text: str, ids: list[str]) -> dict[str, bool]:
     missing = [i for i in ids if i not in verdicts]
     if missing:
         raise ValueError(f"Judge omitted verdicts for {missing}: {text!r}")
-    return {i: bool(verdicts[i]) for i in ids}
+    bad = [i for i in ids if not isinstance(verdicts[i], bool)]
+    if bad:
+        raise ValueError(f"Judge gave non-boolean verdicts for {bad}: {text!r}")
+    return {i: verdicts[i] for i in ids}
 
 
 def judge_item(query: str, answer: str, required: list[str], forbidden: list[str],

@@ -208,7 +208,7 @@ def aggregate_seeds(seed_metrics: list[dict]) -> dict:
             continue
         mean = sum(values) / len(values)
         variance = sum((v - mean) ** 2 for v in values) / len(values)
-        agg[key] = round(mean, 1)
+        agg[key] = round(mean, 1) if isinstance(value, float) or mean != int(mean) else int(mean)
         # CI bounds are averaged over seeds; a stdev of a CI bound is noise.
         if not key.endswith(("_ci_lo", "_ci_hi")):
             agg[f"{key}_std"] = round(variance ** 0.5, 2)
@@ -297,6 +297,12 @@ def main() -> None:
     policies = args.policies or ["selective_disclosure"]
     n_seeds = args.seeds if args.seeds is not None else int(config.get("evaluation", {}).get("seeds", 1))
 
+    uses_paid_api = (config.get("generation", {}).get("backend") == "api"
+                     or config.get("conflict", {}).get("detector") == "llm"
+                     or args.llm_judge)
+    if uses_paid_api and args.budget_usd is None:
+        raise SystemExit("This config makes paid API calls (api generator, llm conflict judge or "
+                         "--llm-judge). Pass --budget-usd to set a hard cap.")
     budget = BudgetTracker(args.budget_usd) if args.budget_usd is not None else None
 
     rows = []
@@ -354,7 +360,9 @@ def main() -> None:
         return
 
     csv_path = out_dir / "metrics.csv"
-    columns = [c for c in rows[0] if c != "per_class"]
+    # Union over rows: a row that stopped early (budget) can lack _std /
+    # n_seeds columns, and DictWriter would silently drop them from later rows.
+    columns = [c for c in dict.fromkeys(k for r in rows for k in r) if c != "per_class"]
     with csv_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()

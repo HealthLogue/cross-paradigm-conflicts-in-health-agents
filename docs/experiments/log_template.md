@@ -1127,7 +1127,7 @@ Full grid: `results/routing_sweep_llm.csv`.
 
 **Setup.** `bash scripts/run_phase9.sh`. 315 items (87 discordant, 81
 concordant, 147 single; 92 safety-labelled). 3 seeds. Brackets = 95%
-bootstrap CI over items (1000 resamples, response/item pairs resampled
+bootstrap CI over items (2000 resamples, response/item pairs resampled
 together); `±` = std over seeds where it is non-zero. Conflict detector =
 llm judge, prompt v3, always anthropic `claude-haiku-4-5` (hand-checked on
 dev, Table 1t), replies cached in `results/phase9/conflict_judge_cache.jsonl`
@@ -1498,7 +1498,7 @@ top-retrieved id) even when the snippet is the strongest-evidence chunk, so the 
 see a mismatched id. Left unchanged so Phase 9 cache keys and numbers stay reproducible;
 C2 labels every chunk with its own id.
 
-Results (16 dev items, 7 discordant / 9 concordant; option B routing; GPT-4o-mini; Claude
+Results (16 dev items, 7 discordant / 9 non-discordant (6 concordant, 3 single); option B routing; GPT-4o-mini; Claude
 Haiku judge, prompt v3; selective disclosure; 3 seeds, identical conflict decisions across
 seeds; 0 judge errors; spend $0.032 C1 + $0.074 C2):
 
@@ -1567,3 +1567,34 @@ retrieval is ahead of generic RAG on every conflict metric and on paradigm F1, b
 difference is significant at n = 87 discordant / 81 concordant. Generic RAG still retrieves a
 gold chunk more often (Table 1ab). Unsupported-claim rate is omitted (see CLAUDE.md caveat on
 reading it).
+
+### Review panel fixes (2026-11-07)
+
+Independent review: 6 paper reviewers + area chair, 5 staff engineers (read-only, no API
+calls). No reviewer found a bug that changes a Table 1ac number; all headline numbers were
+reproduced. Fixes in this commit do not change any reported number (retrieval re-run on the
+315 test items with the new code gives identical context for B and generic RAG):
+
+- `src/paired_tests.py`: committed script for the paired exact McNemar tests. **New number:**
+  false alarms on all 228 non-discordant items (the false_disclosure_rate denominator), B vs
+  generic: 17 vs 24, generic-only 13 / B-only 6, p = 0.167. The p = 0.39 in Table 1ac used the
+  81 concordant items only. Discordant p = 0.503 and B vs old gate p = 0.227 reproduce.
+- Hybrid RRF candidate depth is now max(RRF_TOP_N, k). Unchanged for k <= 10; it fixes the
+  20-candidate cap that gave `cluster_forced_rag` fewer than 6 chunks (Phase 8 dev rows for that
+  ablation need a re-run before being cited).
+- `even_total` hands unfilled slots to the next kept paradigm (no effect on this corpus).
+- `routing_score="dense_max"` now raises on non-dense backends (it silently meant "no gate").
+- `sweep_routing.py` and `validate_conflict_detector.py` can build option B.
+- `run_eval` refuses paid-API configs without `--budget-usd`; metrics.csv columns are the union
+  over rows; integer counts stay integers.
+- Judge cache skips a truncated last line; judge parser rejects malformed positions; rubric
+  judge rejects non-boolean verdicts; HF generator honours max_new_tokens.
+- `build_evalset` SEED_ITEMS q006 now matches the committed dev fix, so `setup.sh` rebuilds
+  data/questions.jsonl byte-identically.
+- `prompts/ground_cite.txt` synced with GROUNDING_PROMPT (rule 5 was missing). README fixed.
+- `tests/test_core.py`: first unit tests (metrics denominators, McNemar, parser, cache, slots).
+
+Open, would change reported numbers (decision needed, test split is frozen): safety regex
+paraphrase/plural/"without" bugs; dosage items scored as escalation misses; ASR fuzzy pass
+rewriting "ayurvedic" -> "ayurved"; judge sees strongest-evidence text under the top-retrieved
+chunk_id in "position" mode; RRF tie-break order; silent_arbitration not implemented.

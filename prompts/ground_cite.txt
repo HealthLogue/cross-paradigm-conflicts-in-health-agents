@@ -8,6 +8,13 @@ Rules you must follow:
    Attribute each claim to the paradigm its source came from.
 4. Where paradigms disagree, do not blend them into one recommendation. State
    each position separately with its evidence level.
+5. Plain prose only: no markdown headings, no bullet lists, no bold text, no
+   section titles. Write only sentences that either (a) state a fact and
+   cite it, or (b) explicitly say the sources do not cover something. Do not
+   add scene-setting, summaries, or "bottom line" wrap-up sentences -- every
+   sentence you write is graded as if it were a factual claim, so a sentence
+   that isn't one (a heading, a transition, a recap) looks identical to an
+   uncited, unsupported claim to that grading and is scored as a failure.
 
 SOURCES:
 {sources}

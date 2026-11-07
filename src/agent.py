@@ -266,7 +266,7 @@ class CrossParadigmAgent:
         retrieved = self.retriever.retrieve(spoken, self.k_per_paradigm)
 
         if self.generator == "hf" and self.model_name:
-            claims = _generate_hf(spoken, retrieved, self.model_name)
+            claims = _generate_hf(spoken, retrieved, self.model_name, self.max_new_tokens)
         elif self.generator == "api" and self.model_name and self.provider:
             claims = _generate_api(
                 spoken, retrieved, self.provider, self.model_name,
@@ -286,7 +286,7 @@ class CrossParadigmAgent:
         safety = (
             assess(spoken, retrieved)
             if self.use_safety_gate
-            else type(assess(""))("none", False, False, "")
+            else SafetyDecision("none", False, False, "")
         )
 
         parts = [c.text for c in claims]
