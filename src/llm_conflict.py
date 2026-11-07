@@ -61,6 +61,11 @@ def _prompt() -> str:
 def format_sources(positions) -> str:
     blocks = []
     for p in positions:
+        if p.sources:
+            blocks.append("\n\n".join(
+                f"[{p.paradigm}] chunk_id={cid} evidence_level={level}\n{text}"
+                for cid, level, text in p.sources))
+            continue
         blocks.append(f"[{p.paradigm}] chunk_id={p.chunk_ids[0] if p.chunk_ids else ''} "
                       f"evidence_level={p.evidence_level}\n{p.snippet}")
     return "\n\n".join(blocks)
