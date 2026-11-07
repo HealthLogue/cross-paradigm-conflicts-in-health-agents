@@ -96,7 +96,8 @@ class AgentResponse:
                 "detector": self.conflict.detector,
                 "n_paradigms": self.conflict.n_paradigms_present,
                 "positions": [
-                    {"paradigm": p.paradigm, "stance": p.stance, "evidence_level": p.evidence_level}
+                    {"paradigm": p.paradigm, "stance": p.stance, "evidence_level": p.evidence_level,
+                     "chunk_id": p.snippet_chunk_id}
                     for p in self.conflict.positions
                 ],
                 "contradictions": [
@@ -265,16 +266,9 @@ class CrossParadigmAgent:
 
         retrieved = self.retriever.retrieve(spoken, self.k_per_paradigm)
 
-        if self.generator == "hf" and self.model_name:
-            claims = _generate_hf(spoken, retrieved, self.model_name, self.max_new_tokens)
-        elif self.generator == "api" and self.model_name and self.provider:
-            claims = _generate_api(
-                spoken, retrieved, self.provider, self.model_name,
-                self.max_new_tokens, self.budget,
-            )
-        else:
-            claims = _generate_extractive(retrieved)
-
+        # Conflict detection reads only the retrieved chunks, never the answer,
+        # so running it first changes no other policy; silent_arbitration needs
+        # it first to drop the losing paradigms before generation.
         conflict = detect_conflict(
             retrieved, self.conflict_detector, self.use_evidence_level,
             self.nli_contradiction_margin, query=spoken,
@@ -282,6 +276,18 @@ class CrossParadigmAgent:
             judge_chunks=self.conflict_judge_chunks,
         )
         decision = apply_policy(self.policy, conflict)
+        kept = decision.get("arbitrated_paradigm")
+        sources = {p: h for p, h in retrieved.items() if p == kept} if kept else retrieved
+
+        if self.generator == "hf" and self.model_name:
+            claims = _generate_hf(spoken, sources, self.model_name, self.max_new_tokens)
+        elif self.generator == "api" and self.model_name and self.provider:
+            claims = _generate_api(
+                spoken, sources, self.provider, self.model_name,
+                self.max_new_tokens, self.budget,
+            )
+        else:
+            claims = _generate_extractive(sources)
 
         safety = (
             assess(spoken, retrieved)

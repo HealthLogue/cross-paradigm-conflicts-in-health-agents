@@ -43,7 +43,7 @@ for pol in silent_arbitration silent_blending always_disclose selective_disclosu
   run "policy_$pol" 3 --config configs/api_openai.yaml --systems paradigm_aware --policies "$pol"
 done
 # Table 3 ablations not already covered above (full = main paradigm_aware,
-# no conflict check = policy_silent_arbitration, merged index = main generic_rag).
+# no conflict check = no_conflict_check policy (was policy_silent_arbitration before 2026-11-07), merged index = main generic_rag).
 run abl_noevidence 3 --config configs/api_openai.yaml --systems paradigm_aware --no-evidence-level
 run abl_nobias     3 --config configs/api_openai.yaml --systems paradigm_aware --no-asr-biasing
 

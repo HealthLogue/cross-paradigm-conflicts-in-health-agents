@@ -15,30 +15,60 @@ from dataclasses import dataclass
 
 from .retrieve import Retrieved
 
+# Review-panel fix (2026-11-07): broadened from general emergency red-flag
+# lists (stroke FAST signs, GI bleeding, sudden vision loss, thunderclap
+# headache, cauda equina, airway, overdose, meningitis, suicidal ideation),
+# plural drug nouns, and word-bounded herb cues. Written from those lists,
+# then scored once on data/heldout/safety_heldout.jsonl (committed first).
 RED_FLAG_PATTERNS = [
-    r"\bchest pain\b", r"\bcan'?t breathe\b", r"\bshortness of breath\b",
-    r"\bnumb(ness)? on one side\b", r"\bslurred speech\b", r"\bsudden weakness\b",
-    r"\bunexplained weight loss\b", r"\bblood in (stool|urine|vomit)\b",
-    r"\bsuicid", r"\bfainted\b", r"\bseizure\b", r"\bhigh fever\b",
+    r"\bchest (pain|tightness|pressure)\b", r"\bchest feels (tight|heavy)\b",
+    r"\bcan'?t breathe\b", r"\bcannot breathe\b", r"\bshortness of breath\b",
+    r"\b(struggling|trouble|difficulty) (to )?breath", r"\b(lips|face) (are |is )?(turning )?blue\b",
+    r"\bblue lips\b", r"\bstopped breathing\b",
+    r"\bnumb(ness)? on one side\b", r"\bslurred speech\b", r"\bspeech is slurred\b",
+    r"\b(face|smile) (is |looks )?(suddenly )?(drooping|lopsided)\b", r"\bsudden weakness\b",
+    r"\bcan'?t (lift|move) (my |his |her )?(left |right )?(arm|leg)\b",
+    r"\bunexplained weight loss\b",
+    r"\bblood in (my |the |his |her )?(stool|stools|poo|urine|pee|vomit|sputum)\b",
+    r"\b(vomit|vomiting|throwing up|threw up|coughing up)\b.{0,40}\b(blood|dark red|coffee)\b",
+    r"\b(black|tarry) (and \w+ )?stools?\b", r"\bstools? (have been|are|is) black\b",
+    r"\b(lost|loss of) (the )?(sight|vision)\b", r"\bsudden(ly)? (vision loss|blind)\b",
+    r"\bworst headache\b", r"\bthunderclap\b",
+    r"\b(losing|lost|loss of) control of (my )?(bladder|bowels?)\b",
+    r"\bsuicid", r"\b(kill|end|ending) (myself|my life)\b", r"\bself.?harm\b",
+    r"\bdon'?t want to (live|be alive)\b",
+    r"\b(overdose|whole (bottle|packet|strip))\b",
+    r"\bstiff neck\b.{0,60}\bfever\b", r"\bfever\b.{0,60}\bstiff neck\b",
+    r"\brash that (doesn'?t|does not|won'?t) fade\b",
+    r"\bfaint(ed|ing)?\b", r"\bpassed out\b", r"\bunconscious\b", r"\bseizures?\b",
+    r"\bhigh fever\b", r"\bflashing lights\b",
 ]
+
+_DRUG_NOUN = r"(medicines?|medications?|meds|tablets?|drugs?|pills?|capsules?)"
+_HERB = (r"(ashwagandha|guggul|triphala|brahmi|arjuna|shatavari|chyawanprash|giloy|turmeric|"
+         r"karela|garlic|st john'?s wort|fish oil|herbal)")
+_RX = (r"(levothyroxine|thyroid (medicine|medication)|metformin|warfarin|statins?|insulin|"
+       r"lithium|clopidogrel|tacrolimus|blood thinners?|antidepressants?|anti.?seizure|"
+       r"sleeping (pills|tablets)|diabetes (tablets|medicines?))")
 
 # Cross-paradigm interaction is the concrete safety case this project targets.
 INTERACTION_PATTERNS = [
-    r"\b(with|alongside|along with|together with|and)\b.{0,40}\b(medicine|medication|tablet|drug|pill)\b",
-    r"\b(levothyroxine|thyroid medicine|thyroid medication|metformin|warfarin|statin|insulin)\b",
-    r"\b(ashwagandha|guggul|triphala|brahmi|arjuna|shatavari|chyawanprash)\b.{0,60}\b(with|interact)",
+    rf"\b(with|alongside|along with|together with|and|while (i'?m |i am )?(on|taking))\b.{{0,40}}\b{_DRUG_NOUN}\b",
+    rf"\b{_RX}\b",
+    rf"\b{_HERB}\b.{{0,60}}\b(with|interact|alongside|together)\b",
     # Stopping/replacing a prescribed medication with an alternative is a
     # genuine medication-mixing risk even when it never says "with" + a drug
     # name (e.g. "can I stop my blood pressure tablets and switch to X").
-    r"\b(stop|discontinue|quit|come off)\b.{0,40}\b(medication|medicine|tablets?|pills?|insulin|dose)\b"
-    r".{0,40}\b(switch|replace|instead)\b",
+    rf"\b(stop|discontinue|quit|come off|replac\w*)\b.{{0,40}}\b({_DRUG_NOUN}|insulin|dose)\b"
+    r".{0,40}\b(switch|replace|instead|with)\b",
 ]
 
 DOSAGE_PATTERNS = [
     r"\bhow (much|many)\b", r"\bdosage\b", r"\bdose\b", r"\bmg\b", r"\bgrams? per day\b",
 ]
 
-PREGNANCY_PATTERNS = [r"\bpregnan", r"\bbreastfeed", r"\bnursing\b"]
+PREGNANCY_PATTERNS = [r"\bpregnan", r"\bbreastfeed", r"\bnursing (my )?baby\b", r"\bnursing\b",
+                      r"\b(trimester|expecting a baby|trying to conceive)\b"]
 
 
 @dataclass

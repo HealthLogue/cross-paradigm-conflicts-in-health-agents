@@ -27,7 +27,12 @@ from itertools import combinations
 from .provenance import evidence_rank
 from .retrieve import Retrieved
 
-POLICIES = ("silent_arbitration", "silent_blending", "always_disclose", "selective_disclosure")
+# no_conflict_check is the "- conflict check" ablation: the answer is built
+# from every retrieved paradigm and nothing is disclosed. Until 2026-11-07
+# silent_arbitration did exactly this, so older policy_silent_arbitration /
+# abl_noconflict rows measure no_conflict_check, not arbitration.
+POLICIES = ("silent_arbitration", "silent_blending", "always_disclose", "selective_disclosure",
+            "no_conflict_check")
 DETECTORS = ("lexical", "nli", "llm")
 
 # Stance cues. Crude on purpose: swap for NLI in Week 5 and measure the delta.
@@ -44,6 +49,9 @@ class ParadigmPosition:
     best_rank: int
     chunk_ids: list[str] = field(default_factory=list)
     snippet: str = ""
+    # Id of the chunk whose text is in `snippet` (the strongest-evidence hit
+    # by default), so the judge never sees one chunk's text under another's id.
+    snippet_chunk_id: str = ""
     in_conflict: bool = False
     # (chunk_id, evidence_level, text) for every retrieved chunk, in retrieval
     # order; filled only under conflict.judge_chunks="all".
@@ -120,6 +128,7 @@ def detect_conflict(retrieved: dict[str, list[Retrieved]], detector: str = "lexi
                 best_rank=evidence_rank(paradigm, best_hit.chunk.provenance.evidence_level),
                 chunk_ids=[h.chunk.chunk_id for h in hits],
                 snippet=best_hit.chunk.text,
+                snippet_chunk_id=best_hit.chunk.chunk_id,
                 # Retrieval audit, issue 4: one strongest-evidence chunk is
                 # often not the one that answers the question, so "all" shows
                 # the judge every retrieved chunk with its evidence level.
@@ -199,9 +208,23 @@ def apply_policy(policy: str, report: ConflictReport) -> dict:
     if policy not in POLICIES:
         raise ValueError(f"Unknown policy {policy!r}. Options: {list(POLICIES)}")
 
-    if policy == "silent_arbitration":
-        # Pick the paradigm with the strongest evidence and present only that.
+    if policy == "no_conflict_check":
         return {"disclose": False, "blended": False, "disclosure_text": "", "burden_sentences": 0}
+
+    if policy == "silent_arbitration":
+        # Keep only the paradigm with the strongest evidence; the agent then
+        # answers from that paradigm alone, without saying others were dropped.
+        # best_rank is the tier index on each paradigm's own ladder, so this
+        # treats "top tier of Ayurveda" and "top tier of allopathy" as equal --
+        # the arbitration rule the policy is meant to test, not a neutral one.
+        # Ties keep the earlier paradigm in retrieval order.
+        if report.n_paradigms_present <= 1 or not report.positions:
+            kept = report.positions[0].paradigm if report.positions else ""
+            return {"disclose": False, "blended": False, "disclosure_text": "",
+                    "burden_sentences": 0, "arbitrated_paradigm": kept}
+        winner = min(report.positions, key=lambda p: p.best_rank)
+        return {"disclose": False, "blended": False, "disclosure_text": "",
+                "burden_sentences": 0, "arbitrated_paradigm": winner.paradigm}
 
     if policy == "silent_blending":
         # Merge everything into one recommendation. Measured, never recommended.

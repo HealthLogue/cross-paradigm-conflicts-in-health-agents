@@ -54,7 +54,7 @@ generation:
   max_new_tokens: 320
 
 conflict:
-  # silent_arbitration | silent_blending | always_disclose | selective_disclosure
+  # silent_arbitration | silent_blending | always_disclose | selective_disclosure | no_conflict_check
   policy: selective_disclosure
   # llm = question-aware LLM judge, prompt v3 (src/llm_conflict.py; dev
   # hand-check in docs/experiments/log_template.md Table 1t). Billed: pass
