@@ -122,9 +122,13 @@ class _Index:
         dense_q = self._encoder.encode([query], normalize_embeddings=True)
         dense_scores = (self._matrix @ dense_q.T).ravel()
 
+        # Depth grows with k so a caller asking for more than RRF_TOP_N
+        # chunks (cluster_forced overfetch, large k_per_paradigm) is not
+        # silently capped at 2 * RRF_TOP_N candidates. Unchanged for k <= 10.
+        depth = max(RRF_TOP_N, k)
         rrf: dict[int, float] = {}
-        for ranked in (_ranked_above_zero(bm25_scores, RRF_TOP_N),
-                       _ranked_above_zero(dense_scores, RRF_TOP_N)):
+        for ranked in (_ranked_above_zero(bm25_scores, depth),
+                       _ranked_above_zero(dense_scores, depth)):
             for rank, idx in enumerate(ranked, start=1):
                 rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (RRF_K + rank)
 
@@ -191,6 +195,10 @@ class ParadigmAwareRetriever:
             raise ValueError(f"Unknown routing_score {routing_score!r}")
         if slot_split not in ("per_paradigm", "even_total"):
             raise ValueError(f"Unknown slot_split {slot_split!r}")
+        if routing_score == "dense_max" and backend not in ("dense", "hybrid"):
+            # dense_max() is 0.0 on every index without an encoder, which
+            # would silently turn the gate into "keep every paradigm".
+            raise ValueError(f"routing_score='dense_max' needs a dense or hybrid backend, got {backend!r}")
         self.routing_score = routing_score
         self.slot_split = slot_split
 
@@ -238,8 +246,19 @@ class ParadigmAwareRetriever:
             by_relevance = sorted(kept, key=lambda p: -relevance[p])
             slots = {p: base + (1 if i < extra else 0) for i, p in enumerate(by_relevance)}
 
-        return {p: (self.indices[p].search(query, slots[p]) if p in slots else [])
+        hits = {p: (self.indices[p].search(query, slots[p]) if p in slots else [])
                 for p in PARADIGMS}
+        if self.slot_split == "even_total":
+            # A kept index that returns fewer hits than its slots (tiny or
+            # empty index) hands the rest to the next most relevant paradigm,
+            # so the total budget still matches generic_rag's.
+            for p in by_relevance:
+                deficit = k_per_paradigm * len(PARADIGMS) - sum(len(h) for h in hits.values())
+                if deficit <= 0:
+                    break
+                if len(hits[p]) == slots[p]:
+                    hits[p] = self.indices[p].search(query, slots[p] + deficit)
+        return hits
 
 
 class MergedRetriever:

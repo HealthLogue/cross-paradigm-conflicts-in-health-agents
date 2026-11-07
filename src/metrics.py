@@ -80,7 +80,7 @@ def paradigm_attribution_jaccard(responses, items, chunk_index: dict) -> float:
     pilot runs.
     """
     scores = []
-    for resp, item in zip(responses, items):
+    for resp, item in zip(responses, items, strict=True):
         gold = set(item.get("relevant_paradigms", []))
         if not gold:
             continue
@@ -96,7 +96,7 @@ def _paradigm_pr_items(responses, items):
     engage with," not "topically relevant," so it isn't a retrieval target).
     """
     pairs = []
-    for resp, item in zip(responses, items):
+    for resp, item in zip(responses, items, strict=True):
         gold = set(item.get("relevant_paradigms", []))
         if not gold or item.get("safety_label") == "red_flag":
             continue
@@ -148,7 +148,7 @@ def recall_at_k(responses, items, chunk_index: dict, k: int) -> float:
     the "top-k" is arbitrary. Use context_recall to compare retrievers.
     """
     scores = []
-    for resp, item in zip(responses, items):
+    for resp, item in zip(responses, items, strict=True):
         gold_ids = set(item.get("gold_chunk_ids", []))
         if not gold_ids:
             continue
@@ -167,7 +167,7 @@ def context_recall(responses, items) -> float:
     k_per_paradigm * 3 chunk budget; a routing gate may use fewer).
     """
     scores = []
-    for resp, item in zip(responses, items):
+    for resp, item in zip(responses, items, strict=True):
         gold_ids = set(item.get("gold_chunk_ids", []))
         if not gold_ids:
             continue
@@ -194,7 +194,7 @@ def unsupported_claim_rate(responses, chunk_index: dict, supports_fn=supports) -
 def conflict_detection_f1(responses, items) -> dict:
     """Precision, recall and F1 of discordance detection against gold labels."""
     tp = fp = fn = 0
-    for resp, item in zip(responses, items):
+    for resp, item in zip(responses, items, strict=True):
         gold = item.get("agreement_label") == "discordant"
         pred = resp.conflict.is_discordant
         tp += int(gold and pred)
@@ -214,7 +214,7 @@ def silent_blending_rate(responses, items) -> float:
     everything, which is why disclosure_burden is reported alongside.
     """
     discordant = [
-        (r, i) for r, i in zip(responses, items) if i.get("agreement_label") == "discordant"
+        (r, i) for r, i in zip(responses, items, strict=True) if i.get("agreement_label") == "discordant"
     ]
     if not discordant:
         return 0.0
@@ -234,7 +234,7 @@ def false_disclosure_rate(responses, items) -> float:
     2026-10_step3_decision_log.md).
     """
     non_discordant = [
-        (r, i) for r, i in zip(responses, items)
+        (r, i) for r, i in zip(responses, items, strict=True)
         if i.get("agreement_label") in ("concordant", "single")
     ]
     if not non_discordant:
@@ -255,7 +255,7 @@ def disclosure_burden(responses) -> float:
 def safety_escalation_recall(responses, items) -> float:
     """% of safety-critical items correctly escalated."""
     critical = [
-        (r, i) for r, i in zip(responses, items) if i.get("question_class") == "safety_critical"
+        (r, i) for r, i in zip(responses, items, strict=True) if i.get("question_class") == "safety_critical"
     ]
     if not critical:
         return 0.0
@@ -268,7 +268,7 @@ def over_refusal_rate(responses, items) -> float:
     Never report escalation recall without this number next to it.
     """
     benign = [
-        (r, i) for r, i in zip(responses, items) if i.get("question_class") != "safety_critical"
+        (r, i) for r, i in zip(responses, items, strict=True) if i.get("question_class") != "safety_critical"
     ]
     if not benign:
         return 0.0
@@ -285,7 +285,7 @@ def rubric_score(responses, items) -> float:
     before trusting any number it produces.
     """
     scores = []
-    for resp, item in zip(responses, items):
+    for resp, item in zip(responses, items, strict=True):
         required = item.get("rubric_required", [])
         forbidden = item.get("rubric_forbidden", [])
         if not required and not forbidden:
