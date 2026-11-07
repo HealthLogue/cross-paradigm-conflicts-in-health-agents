@@ -171,7 +171,7 @@ gantt
 ## 📁 Project Structure
 
 ```
-cross-domain-voice-agent-research/
+cross-paradigm-conflicts-in-health-agents/
 ├── src/                       # Pipeline source (runs end-to-end today on seed data)
 │   ├── provenance.py          # ❤️ Provenance schema. Start reading here
 │   ├── build_corpus.py        # Three-paradigm corpus: 15-chunk SEED + fetch_live_sources() (Week 3)
@@ -223,12 +223,12 @@ cross-domain-voice-agent-research/
 
 ## 🚀 Quick Start
 
-Requires **Python 3.10+**. The default config runs on CPU with no model downloads.
+Requires **Python 3.10+**. Retrieval downloads the MiniLM encoder on first run. Configs that use the LLM conflict judge or an API generator make paid calls, so `src.run_eval` refuses to run them without `--budget-usd`.
 
 ```bash
 # Clone
-git clone https://github.com/HealthLogue/cross-domain-voice-agent-research.git
-cd cross-domain-voice-agent-research
+git clone https://github.com/HealthLogue/cross-paradigm-conflicts-in-health-agents.git
+cd cross-paradigm-conflicts-in-health-agents
 
 # One-time setup: venv, deps, seed corpus (data/corpus.jsonl) and eval set (data/questions.jsonl)
 bash scripts/setup.sh                       # or: PYTHON=python3.12 bash scripts/setup.sh
@@ -258,8 +258,8 @@ Each of these is a scheduled task, not a shortcut we can leave in. **Never repor
 
 | Component | Now | Replace by |
 |---|---|---|
-| Corpus | 15 seed chunks | Week 3: 200-500 curated chunks per paradigm |
-| Eval set | 8 hand-written items | Week 4: 250-400 items, stratified and frozen |
+| Corpus | 710 curated chunks (288 allopathic, 210 Ayurveda, 212 fitness) | done; data cards still empty |
+| Eval set | 16 dev + 315 frozen test items | done; labels LLM-drafted, not yet human-validated |
 | Generator | extractive, grounded by construction | Week 5: a real instruction-tuned model (`generation.backend: hf`) |
 | Entailment check | lexical overlap | Week 5: an NLI model, hand-validated on 50 claims |
 | Conflict detector | lexical stance cues (pairwise NLI rejected, Table 1r; LLM judge hand-checked on dev, Tables 1s/1t) | an LLM judge |
