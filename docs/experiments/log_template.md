@@ -1543,3 +1543,27 @@ Reading: the sort bug understated paradigm-aware by about 3 points, but fixing i
 change the ranking. Generic RAG still puts a gold chunk in context more often (89.5 vs 84.1
 overall, 94.3 vs 89.7 on discordant). B's conflict-F1 lead (Table 1z) comes from covering
 every needed paradigm (87/87 vs 73/87), not from finding more gold chunks.
+
+### Table 1ac: final corrected comparison, frozen test, 3 seeds
+
+Approved after Tables 1aa/1ab; no setting changed after Table 1z. Option B
+(`configs/api_openai_denseroute.yaml`, `results/final_test/dense_route_3seed`), GPT-4o-mini,
+Claude Haiku judge (prompt v3, Phase 9 judge cache), selective disclosure, NLI `supports()`,
+3 seeds, 0 judge errors, spend $0.32 (cap $4). Baseline rows are the Phase 9 3-seed runs:
+their configs differ from B only in the routing keys, which `generic_rag` does not use.
+
+| System | Conflict F1 | Silent blending | False disclosure | Paradigm F1 | Cit. prec. | context_recall | Esc. recall / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| generic RAG (`phase9/main_openai_generic_rag`) | 45.8 [35.7–55.8] | 62.1 [51.2–72.0] | 10.5 [6.8–14.5] | 86.8 | 36.3 | 89.5 | 50.7 / 7.4 |
+| paradigm-aware, old RRF gate (`phase9/main_openai_paradigm_aware`) | 47.1 [36.1–57.3] | 63.2 [52.8–73.1] | 7.5 [4.1–11.1] | 83.1 | 37.6 | 79.0 | 50.7 / 7.4 |
+| **B: dense gate + shared slots** | **52.5** [41.7–62.3] | **57.5** [46.3–68.0] | **7.5** [4.2–11.2] | **88.4** [85.8–90.9] | 37.3 | 84.1 | 50.7 / 7.4 |
+
+Conflict decisions are identical across seeds for every system (judge cached, retrieval
+seed-independent), so seed std is 0 on conflict metrics and seeds do not add evidence there.
+Paired exact McNemar, B vs generic RAG: discordant 12 caught by B only vs 8 by generic only
+(p = 0.50); concordant, 8 false alarms by generic only vs 4 by B only (p = 0.39). B vs old
+gate: discordant 8 vs 3 (p = 0.23). Verdict: with the routing bugs fixed, paradigm-aware
+retrieval is ahead of generic RAG on every conflict metric and on paradigm F1, but no
+difference is significant at n = 87 discordant / 81 concordant. Generic RAG still retrieves a
+gold chunk more often (Table 1ab). Unsupported-claim rate is omitted (see CLAUDE.md caveat on
+reading it).
