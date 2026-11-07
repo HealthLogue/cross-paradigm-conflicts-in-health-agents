@@ -46,6 +46,23 @@ def _ranked_above_zero(scores: np.ndarray, n: int) -> list[int]:
     return [int(i) for i in order if scores[i] > 0][:n]
 
 
+def _rrf_order(rrf: dict[int, float], bm25_ranked: list[int], dense_ranked: list[int]) -> list[int]:
+    """Sort fused candidates by RRF score, with an explicit tie-break.
+
+    With RRF_K=1 ties are common (few distinct scores). Ties go to the better
+    BM25 rank, then the better dense rank, then the lower chunk index. This is
+    the order every reported run used implicitly (dict insertion order plus a
+    stable sort), written down so it no longer depends on loop order. Ties
+    broken dense-first instead move context recall by about a point (review
+    panel, 2026-11-07); reported as a sensitivity check, not a tuned choice.
+    """
+    missing = len(bm25_ranked) + len(dense_ranked) + 1
+    bm25_pos = {idx: r for r, idx in enumerate(bm25_ranked)}
+    dense_pos = {idx: r for r, idx in enumerate(dense_ranked)}
+    return sorted(rrf, key=lambda i: (-rrf[i], bm25_pos.get(i, missing),
+                                      dense_pos.get(i, missing), i))
+
+
 @dataclass
 class Retrieved:
     chunk: Chunk
@@ -126,14 +143,14 @@ class _Index:
         # chunks (cluster_forced overfetch, large k_per_paradigm) is not
         # silently capped at 2 * RRF_TOP_N candidates. Unchanged for k <= 10.
         depth = max(RRF_TOP_N, k)
+        bm25_ranked = _ranked_above_zero(bm25_scores, depth)
+        dense_ranked = _ranked_above_zero(dense_scores, depth)
         rrf: dict[int, float] = {}
-        for ranked in (_ranked_above_zero(bm25_scores, depth),
-                       _ranked_above_zero(dense_scores, depth)):
+        for ranked in (bm25_ranked, dense_ranked):
             for rank, idx in enumerate(ranked, start=1):
                 rrf[idx] = rrf.get(idx, 0.0) + 1.0 / (RRF_K + rank)
-
-        top = sorted(rrf.items(), key=lambda kv: -kv[1])[:k]
-        return [Retrieved(self.chunks[i], score) for i, score in top]
+        return [Retrieved(self.chunks[i], rrf[i])
+                for i in _rrf_order(rrf, bm25_ranked, dense_ranked)[:k]]
 
 
 # A query naming a specific drug or herb is a strong, direct signal for

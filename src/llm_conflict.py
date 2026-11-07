@@ -68,7 +68,8 @@ def format_sources(positions) -> str:
                 f"[{p.paradigm}] chunk_id={cid} evidence_level={level}\n{text}"
                 for cid, level, text in p.sources))
             continue
-        blocks.append(f"[{p.paradigm}] chunk_id={p.chunk_ids[0] if p.chunk_ids else ''} "
+        shown_id = p.snippet_chunk_id or (p.chunk_ids[0] if p.chunk_ids else "")
+        blocks.append(f"[{p.paradigm}] chunk_id={shown_id} "
                       f"evidence_level={p.evidence_level}\n{p.snippet}")
     return "\n\n".join(blocks)
 
