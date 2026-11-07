@@ -80,14 +80,14 @@ tend to pick a winner silently rather than disclose the disagreement
 
 Cross-paradigm disagreement is a structured case of this inter-context
 conflict, because each source already belongs to a named knowledge system.
-Our hypothesis is that this label should be a first-class field: carried
-through retrieval, into the citation, and into the decision to disclose a
-disagreement. We call this \emph{paradigm-aware grounding}. The failure it
+We think this label should not stay hidden inside the chunk. It should
+travel with the chunk through retrieval, into the citation, and into the
+decision to tell the user about a disagreement. We call this \emph{paradigm-aware grounding}. The failure it
 targets is \emph{silent blending}: answering a question on which the
 paradigms disagree without telling the user that they disagree.
 
-This paper reports what happened when we tested the hypothesis, including a
-result that first contradicted it. Our first paradigm-aware system tied
+This paper reports what happened when we tested that idea, including a
+result that first went against it. Our first paradigm-aware system tied
 generic RAG on the frozen test set. An audit traced the tie to a bug in the
 routing gate, not to the idea. After the fix, the paradigm-aware system is
 ahead on every conflict metric, but by margins that our 87 discordant test
@@ -107,8 +107,8 @@ items cannot separate from chance.
   reported next to every silent-blending rate.
 \item A documented negative-then-corrected result: a routing gate that
   compared non-comparable scores, how we found it, and what changed when it
-  was fixed. We think this kind of score-comparability bug is easy to make
-  in per-index retrieval and worth checking for.
+  was fixed. This kind of bug is easy to make when each paradigm has its own
+  index, and we suggest checking for it.
 \end{itemize}
 
 The agent is informational, not diagnostic. We evaluate information
@@ -152,8 +152,8 @@ grounded LLMs. Neither answers across paradigms or discloses disagreement
 between them.
 
 \textbf{Health-LLM safety and abstention.} \citet{arora2025healthbench}
-provide physician-written, per-item rubrics; our items carry rubrics in the
-same style, but ours are not physician-written. \citet{han2024medsafetybench}
+provide physician-written rubrics for each item. Our items have rubrics in
+the same style, but no physician wrote them. \citet{han2024medsafetybench}
 define medical safety through medical-ethics principles;
 \citet{zhao2025rxsafebench} probe medication safety in simulated
 consultation, which we extend to herb-drug and cross-paradigm interactions;
@@ -169,7 +169,7 @@ Entity-level recognition is the weak point for our domain:
 \citet{kumar2025stethoscope} document clinical ASR bias across Indian
 languages. Contextual biasing offers a remedy via dynamic vocabulary
 \citep{sudo2025owsmbiasing} or retrieval-discovered context
-\citep{siskos2025ragasr}. We do not evaluate real speech here; our
+\citep{siskos2025ragasr}. We do not evaluate real speech here. Our
 only voice-related component is a lexicon repair step applied to written
 spoken-style variants (Section~\ref{sec:limitations}).
 
@@ -207,7 +207,7 @@ the agreement label: 87 test items are discordant (including some
 safety-critical ones) and 228 are not (81 concordant, 147 single-paradigm).
 Items were drafted by an LLM workflow and checked by an agent, not by
 clinicians or Ayurveda practitioners. Each item also has a written
-``spoken'' variant (filler words, misheard Ayurvedic terms); no audio is
+``spoken'' variant (filler words, misheard Ayurvedic terms). No audio is
 used.
 
 \subsection{Pipeline}
@@ -232,7 +232,8 @@ level. It returns each paradigm's stance on the asked action, a discordant
 flag and a disagreement type. Under the \emph{selective disclosure} policy,
 a discordant flag adds a disclosure that states each paradigm's position
 and evidence level. The prompt was developed on the dev set only and
-frozen; pairwise NLI and lexical stance cues were tried first and rejected.
+frozen. We tried pairwise NLI and lexical stance cues first and dropped
+both.
 
 \textbf{Safety gate.} Rules over the query detect red flags, herb--drug
 interactions, pregnancy and dosage requests. Red flags, interactions and
@@ -247,8 +248,8 @@ disclosure; and \emph{false disclosure}, the share of the 228
 non-discordant items that receive one. An agent that always discloses gets
 zero silent blending, so the two rates are always reported together. Under
 selective disclosure all three come from one confusion matrix of the
-judge's decisions; they measure detection-driven disclosure, not the
-wording of the answer.
+judge's decisions. They tell us when the system decided to disclose, not
+how the answer was worded.
 
 \textbf{Attribution and retrieval.} Paradigm-attribution F1 between the
 paradigms cited in the answer and the gold paradigms; citation precision,
@@ -263,8 +264,8 @@ with the over-refusal rate on the other 242 items.
 \textbf{Statistics.} 95\% bootstrap confidence intervals over items (2000
 resamples) and exact McNemar tests on paired item decisions. Retrieval and
 the judge are deterministic and the judge's replies are cached, so seeds
-change only the generated text; conflict metrics are identical across our
-three seeds and the seeds add no evidence on them.
+change only the generated text. Conflict metrics are the same in all
+three seeds, so extra seeds tell us nothing new about them.
 
 \section{The routing-gate audit}
 \label{sec:audit}
@@ -380,7 +381,7 @@ of questions on which the paradigms agree. Selective disclosure keeps
 false alarms low at the cost of the judge's misses, which account for all
 remaining blending. These runs used the original gate, and the
 ``silent arbitration'' policy in this run was not yet implemented and
-behaved as no conflict check; we report it as such.
+behaved like no conflict check, so we list the two together.
 
 \subsection{Post-hoc re-run after code review}
 
@@ -462,8 +463,8 @@ but it was not run on the test set, so we do not use it as evidence.
   Claude Haiku judge. Earlier runs with Claude Haiku as generator gave the
   same conflict numbers, because conflict decisions do not depend on the
   generator.
-\item \textbf{No real speech.} Spoken variants are written text; we make no
-  claim about ASR robustness.
+\item \textbf{No real speech.} The spoken variants are written text, so we
+  make no claim about speech recognition.
 \item \textbf{Corpus.} Evidence tiers are imperfect: for example, chunks
   tagged as classical Ayurvedic text are journal articles, and most Ayurveda
   discordant items rest on a single trial or commentary. The corpus is
@@ -478,8 +479,8 @@ but it was not run on the test set, so we do not use it as evidence.
 Telling users that health systems disagree is only useful if the
 disclosure is accurate and does not lend weight to unsafe advice. Our
 evidence tiers are within-paradigm and do not claim that paradigms are
-equally supported by evidence; a disclosure of disagreement is not an
-endorsement of either side. The system is informational, escalates red
+equally supported by evidence; saying that two sides disagree does not
+endorse either side. The system is informational, escalates red
 flags, interactions and pregnancy questions, and does not give personal
 doses, but its safety gate is a rule list with known gaps and is not fit
 for unsupervised use. Ayurveda is presented through its published
@@ -488,10 +489,10 @@ overstated. No human-subject or patient data were used.
 
 \section{Conclusion}
 
-Making the paradigm a first-class retrieval field helps a health agent
-disclose cross-paradigm disagreement only if retrieval is done correctly.
-A routing gate that compared non-comparable scores erased the effect; with
-it fixed, paradigm-aware retrieval is consistently but not significantly
+Tracking the paradigm through retrieval helps a health agent tell users
+when paradigms disagree, but only if retrieval itself is right. A routing
+gate that compared scores on different scales hid the effect. With the
+gate fixed, paradigm-aware retrieval is consistently but not significantly
 ahead of generic RAG on silent blending, conflict detection and paradigm
 attribution, because it brings every needed paradigm into context. The
 next steps are a human validation of the conflict judge, a larger
