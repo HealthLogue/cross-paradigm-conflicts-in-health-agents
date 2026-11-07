@@ -1635,3 +1635,42 @@ optimistic estimate.
 
 Still to run (paid, needs approval): B and generic RAG on the frozen test with this code, 1 seed,
 reported as "post-hoc, after review fixes" next to Table 1ac.
+
+### Table 1ae: post-hoc re-run after the review-panel fixes, frozen test, 1 seed (2026-11-07)
+
+**Post-hoc. Table 1ac stays the primary result.** Approved by Harshul after the part-2 fixes.
+Same configs as Table 1ac (`configs/api_openai_denseroute.yaml` for B,
+`configs/api_openai.yaml` for generic RAG), GPT-4o-mini, Claude Haiku judge prompt v3, NLI
+`supports()`, selective disclosure, 1 seed (conflict decisions were seed-invariant in 1ac).
+Code = all part-1 and part-2 fixes. What changed in the inputs: the ASR fix changes 55 of 315
+transcripts, which changes retrieved context on 50 items for B and 53 for generic RAG (the
+earlier 0/315 retrieval check used the old transcripts); the judge now sees each snippet under
+its own chunk_id; the new safety regex. Judge cache: copy of the Phase 9 cache (hits only on
+unchanged inputs). Runs: `results/posthoc_test/{B,generic}`. 0 judge errors. Spend B $0.53,
+generic $0.43 (cap $2 each).
+
+| System | Conflict F1 | Silent blending | False disclosure | Paradigm F1 | Cit. prec. | context_recall | Esc. recall / handled / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| generic RAG, post-hoc | 46.0 [35.6–56.3] | 63.2 [52.3–72.9] | 8.8 [5.2–12.6] | 85.5 | 36.8 | 90.2 | 61.6 / 82.2 / 10.3 |
+| **B, post-hoc** | **50.7** [40.0–60.9] | **58.6** [47.7–68.8] | **8.3** [4.9–12.1] | **87.9** | **38.1** | 84.4 | 61.6 / 82.2 / 10.3 |
+| (1ac) generic RAG | 45.8 | 62.1 | 10.5 | 86.8 | 36.3 | 89.5 | 50.7 / 71.2 / 7.4 |
+| (1ac) B | 52.5 | 57.5 | 7.5 | 88.4 | 37.3 | 84.1 | 50.7 / 71.2 / 7.4 |
+
+Paired exact McNemar (`src/paired_tests.py`), B vs generic RAG, post-hoc: discordant caught
+by B only 13 vs generic only 9 (p = 0.52); false alarms on all 228 non-discordant items,
+generic only 10 vs B only 9 (p = 1.0); concordant only (81), 6 vs 5 (p = 1.0).
+Post-hoc vs 1ac on the same system: B discordant 3 lost / 2 gained (p = 1.0), false alarms
+1 fewer / 3 more of 228 (p = 0.63); generic RAG discordant 2 lost / 1 gained (p = 1.0), false
+alarms 4 fewer / 0 more of 228 (p = 0.13).
+
+Verdict: the direction of Table 1ac holds after the fixes. B stays ahead of generic RAG on
+conflict F1, silent blending, false disclosure, paradigm F1 and citation precision, and
+generic RAG stays ahead on context_recall. The false-disclosure gap mostly closes (8.3 vs
+8.8; the fixes removed 4 generic false alarms), so the paper should not lean on false
+disclosure as a B advantage. No difference is significant. Safety is identical across
+retrievers (query-only gate); the 61.6 / 10.3 numbers here are the post-hoc regex scored on
+the test questions whose misses motivated it, so the held-out set (Table 1ad) is the
+safety evidence, not these.
+
+Experiments wrapped here. Open, not experiments: paper rewrite; human check of the judge;
+clinician check of the held-out safety labels; real audio.
