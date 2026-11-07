@@ -1412,3 +1412,41 @@ allopathic 288, ayurveda 210, fitness 212 chunks.
 random on relevance. That is a bug in our implementation, not evidence against the idea. The
 Phase 9 numbers stay as reported. A fixed retriever must be designed on dev, frozen, and then
 run once on test (staged: 1 seed first).
+
+### Table 1y: routing fix, option A (no gate) vs option B (dense-cosine gate), dev only
+
+Follows the retrieval audit above. Nothing run on the test split.
+
+Option B (`configs/api_openai_denseroute.yaml`, new `retrieval.routing_score: dense_max`
+and `retrieval.slot_split: even_total` in `src/retrieve.py`; defaults keep the Phase 9
+behaviour): each paradigm is scored by its max dense cosine to the query (same scale in
+every index), and the 6-chunk budget generic_rag gets is shared among kept paradigms.
+`relative_pct = 0.55`, `absolute_min = 0`, from a rule fixed before the run: the largest
+0.05-grid value that keeps 100% of relevant paradigms on the 16 dev items (min relevant
+ratio = 0.575). Dev AUROC of the dense score, relevant vs irrelevant paradigm: 0.879
+(RRF top score: 0.629).
+
+Free retrieval count, dev (16 items, k=2):
+
+| Retriever | All needed paradigms | Any gold chunk | Irrelevant paradigms kept | Avg chunks |
+|---|---:|---:|---:|---:|
+| paradigm-aware, RRF gate (Phase 9) | 11 | 11 | 10 | 4.50 |
+| A: paradigm-aware, no gate | 16 | 11 | 17 | 6.00 |
+| B: paradigm-aware, dense gate + shared slots | 16 | 13 | 13 | 6.00 |
+| generic RAG | 11 | 11 | 5 | 6.00 |
+
+Dev run, GPT-4o-mini, LLM judge v3, selective_disclosure, 3 seeds (`results/audit_dev/dense_route/`;
+RRF-gate, A and generic rows from Table 1x). B spend: $0.018 (cap $1).
+
+| System | Conflict F1 | Silent blending | False disclosure | Paradigm F1 | Citation precision | Escalation recall / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|
+| paradigm-aware, RRF gate | 60.0 | 57.1 | 0.0 | 84.0 | 33.1 | 100.0 / 18.2 |
+| A: no gate | 60.0 | 57.1 | 0.0 | 88.9 | 36.8 | 100.0 / 18.2 |
+| B: dense gate + shared slots | 60.0 | 57.1 | 0.0 | 89.8 | 29.9 | 100.0 / 18.2 |
+| generic RAG | 25.0 | 85.7 | 0.0 | 75.7 | 41.2 | 100.0 / 18.2 |
+
+Reading: all three paradigm-aware variants make the same conflict decisions on the 7 dev
+discordant items, so dev cannot pick between A and B on the headline metric. B retrieves a
+gold chunk more often (13 vs 11) and has the best paradigm F1; its citation precision is
+lower (n=16, not significant). The 16-item dev win over generic RAG did not survive the test
+split in Phase 9, so none of this predicts the test result.
