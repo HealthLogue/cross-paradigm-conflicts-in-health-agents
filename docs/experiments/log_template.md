@@ -1518,3 +1518,28 @@ Verdict under the pre-stated rule: neither C1 nor C2 qualifies (both raise false
 disclosure), so the strongest-evidence chunk stays. Not run on the test split. 1-2 item
 moves on 7/9 items are within noise, so this neither supports nor rules out C2; the q004
 case suggests the judge's discordance label and reason can disagree.
+
+### Table 1ab: fair retrieval recall (audit bug 3), metric change
+
+**Metric change (loud, per CLAUDE.md):** `recall_at_1/3/5` are unchanged in code and in old
+CSVs, but are no longer comparable across retrievers: for `paradigm_aware` the top-k sort
+mixes per-index scores on different scales. New column `context_recall` (`src/metrics.py`)
+= % of items with gold chunks where any gold chunk is anywhere in the retrieved context (no
+sort; both systems get a 6-chunk budget, a routing gate may use fewer). It is the paper's
+retrieval column from now on. Recomputed for free from the seed-0 transcripts of existing
+runs (retrieval does not depend on the generator seed); no new runs.
+
+| Split | Retriever | Avg chunks | context_recall | old R@5 | context_recall, discordant |
+|---|---|---:|---:|---:|---:|
+| dev (15 w/ gold) | generic RAG (`step2_dev/gated`) | 6.00 | 73.3 | 73.3 | 71.4 |
+| dev | paradigm-aware, old RRF gate (`step2_dev/gated`) | 4.50 | 73.3 | 73.3 | 85.7 |
+| dev | B dense gate + shared slots (`audit_dev/dense_route`) | 6.00 | 86.7 | 73.3 | 85.7 |
+| test (315) | generic RAG (`phase9/main_openai_generic_rag`) | 6.00 | 89.5 | 87.3 | 94.3 |
+| test | paradigm-aware, old RRF gate (`phase9/main_openai_paradigm_aware`) | 4.31 | 79.0 | 78.1 | 81.6 |
+| test | A no gate (`audit_test/nogate`) | 6.00 | 83.5 | 80.0 | 89.7 |
+| test | B dense gate + shared slots (`audit_test/dense_route`) | 6.00 | 84.1 | 81.0 | 89.7 |
+
+Reading: the sort bug understated paradigm-aware by about 3 points, but fixing it does not
+change the ranking. Generic RAG still puts a gold chunk in context more often (89.5 vs 84.1
+overall, 94.3 vs 89.7 on discordant). B's conflict-F1 lead (Table 1z) comes from covering
+every needed paradigm (87/87 vs 73/87), not from finding more gold chunks.
