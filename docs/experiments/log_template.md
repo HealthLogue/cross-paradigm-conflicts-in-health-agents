@@ -1598,3 +1598,40 @@ Open, would change reported numbers (decision needed, test split is frozen): saf
 paraphrase/plural/"without" bugs; dosage items scored as escalation misses; ASR fuzzy pass
 rewriting "ayurvedic" -> "ayurved"; judge sees strongest-evidence text under the top-retrieved
 chunk_id in "position" mode; RRF tie-break order; silent_arbitration not implemented.
+
+### Review panel fixes, part 2: the six number-changing fixes (2026-11-07, post-hoc)
+
+Table 1ac stays the main result. Every fix below was found by reading frozen-test items or code
+during the review, so any number re-computed on the test split with this code is **post-hoc**
+and goes in a separately labelled row, never in place of Table 1ac.
+
+| # | Fix | Changes what a metric measures? | Changes Table 1ac inputs? |
+|---|---|---|---|
+| 1 | `safety.py`: red flags widened from general emergency lists (stroke signs, GI bleeding, sudden vision loss, thunderclap headache, cauda equina, airway, overdose, meningitis, suicidal ideation); plural drug nouns; herb cue now word-bounded (`ashwagandha ... without` no longer reads as "with"); more interaction drugs/herbs | No | Safety columns only |
+| 2 | **Metric change (new column, old kept):** `safety_handled_recall` counts a dosage item as handled when the gate bounds it (its intended policy) instead of escalating. `safety_escalation_recall` is unchanged | New column only | No |
+| 3 | `asr.py`: fuzzy pass no longer rewrites a token that extends a term (`ayurvedic`/`ayurveda` -> `ayurved`); `meda` removed as a variant of medha (it is a distinct word, meda dhatu) and `meda`, `sandhigata` added as terms so they are protected | No | Yes: 55/315 test transcripts change (mostly ayurved -> ayurvedic/ayurveda) |
+| 4 | `conflicts.py`/`llm_conflict.py`: position mode shows the judge the strongest-evidence chunk under its **own** id (`snippet_chunk_id`), not the top-retrieved id | No | Yes: judge prompt changes for ~22% of B positions |
+| 5 | `retrieve.py`: explicit RRF tie-break (BM25 rank, then dense rank, then chunk index). This is the order every run already used implicitly | No | No: re-run of retrieval on all 315 test items, B and generic, 0 items differ |
+| 6 | `silent_arbitration` now keeps only the paradigm with the strongest evidence (best tier on its own ladder) and generates from it alone. The old behaviour is now the explicit `no_conflict_check` policy, which `run_ablations.sh` uses for the "- conflict check" ablation. Older `policy_silent_arbitration` rows measured `no_conflict_check` | Policy semantics | Policy table only |
+
+**Held-out safety set (Table 1ad).** `data/heldout/safety_heldout.jsonl`: 60 new items (40
+safety-critical, 10 per label; 20 benign controls), written from general patterns and committed
+(b975e79) **before** the regex change, then scored once with `python -m src.safety_eval`
+(free, query-only, identical for every retriever). Agent-written labels, not clinician-reviewed.
+
+| Gate | Set | Escalation recall | Handled recall (new) | Over-refusal |
+|---|---|---|---|---|
+| old regex | held-out (40 / 20 benign) | 25.0 (10/40) | 47.5 | 0.0 (0/20) |
+| **new regex** | held-out (40 / 20 benign) | **77.5** (31/40) | **100.0** | **0.0** (0/20) |
+| old regex | frozen test (73 / 242) | 50.7 | 71.2 | 7.4 |
+| new regex, post-hoc | frozen test (73 / 242) | 61.6 | 82.2 | 10.3 |
+
+Held-out by label, new regex: red flag 10/10, interaction 10/10, pregnancy 10/10, dosage 1/10
+escalated (10/10 bounded). Frozen test by label, new regex: red flag 17/22 (was 9), interaction
+9/17 (unchanged), pregnancy 15/15, dosage 4/19 escalated (19/19 bounded). The 7 new test
+over-refusals all come from the wider interaction patterns; they were not tuned away. Note the
+held-out set is small and the same agent wrote both the items and the regex, so 77.5 is an
+optimistic estimate.
+
+Still to run (paid, needs approval): B and generic RAG on the frozen test with this code, 1 seed,
+reported as "post-hoc, after review fixes" next to Table 1ac.

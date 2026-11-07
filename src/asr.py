@@ -95,7 +95,9 @@ def apply_biasing(text: str, lexicon: dict[str, list[str]], fuzzy_cutoff: float 
         if len(stripped) < 5 or stripped in lexicon:
             continue
         match = difflib.get_close_matches(stripped, terms, n=1, cutoff=fuzzy_cutoff)
-        if match:
+        # A token that extends a term ("ayurvedic", "ayurveda" vs "ayurved") is
+        # an inflection, not a misrecognition; rewriting it corrupts correct text.
+        if match and not stripped.startswith(match[0]):
             tokens[i] = token.lower().replace(stripped, match[0])
             repairs.append((stripped, match[0]))
     repaired = " ".join(tokens)

@@ -8,7 +8,7 @@ python -m src.run_eval --config configs/default.yaml \
 
 # minus conflict check
 python -m src.run_eval --config configs/default.yaml \
-  --systems paradigm_aware --policies silent_arbitration --out results/abl_noconflict
+  --systems paradigm_aware --policies no_conflict_check --out results/abl_noconflict
 
 # minus evidence-level field: positions come from top-retrieved, not strongest-evidence, chunks
 python -m src.run_eval --config configs/default.yaml \
