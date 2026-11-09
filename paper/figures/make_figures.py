@@ -61,202 +61,141 @@ def arrow(ax, x1, y1, x2, y2, style="-|>", color=LINE, lw=1.1, ls="-", rad=0.0, 
 
 
 def make_fig1(path: str) -> None:
-    fig, ax = plt.subplots(figsize=(15.0, 8.4))
-    ax.set_xlim(-2, 174)
-    ax.set_ylim(-32, 102)
-    ax.axis("off")
+    """Minimal, single-row pipeline diagram. Deliberately drops secondary
+    annotations (baselines legend, logging strip, safety-tradeoff scale)
+    from the figure itself -- they are better explained in the caption
+    and body text than crammed into the image, and a sparser figure reads
+    as more deliberate / less cluttered."""
+    fig, ax = plt.subplots(figsize=(16.5, 5.4))
+    TITLE = 10.0
+    BODY = 7.6
+    h = 15.0
+    row = 12.0
+    y0 = row - h / 2
+    gap = 7.0
 
-    rowA = 70.0          # centre of the top pipeline row
-    rowB = 18.0          # centre of the bottom pipeline row
-    bh = 17.0
-    ay, by_ = rowA - bh / 2, rowB - bh / 2
+    cursor = 0.0
 
-    # ============ ROW A: query -> ASR -> router ========================
-    box(ax, 2, ay, 20, bh, "Spoken Health Query",
-        ['"Can I take ashwagandha', 'with my thyroid medicine?"'], fc="#FBFCFD")
+    def stage(title, sub, w):
+        nonlocal cursor
+        x = cursor
+        box(ax, x, y0, w, h, title, [sub], fc="white",
+            title_size=TITLE, body_size=BODY)
+        cursor = x + w
+        return x, w
 
-    box(ax, 27, ay, 25, bh, "ASR with Ayurvedic-\nTerm Biasing",
-        ["Whisper encoder-decoder", "biasing lexicon (~400 terms)"], fc="#FBFCFD")
+    # ---- 1: query --------------------------------------------------
+    x1, w1 = stage("Spoken\nQuery", "written or spoken-style", 18)
+    cursor += gap
 
-    box(ax, 57, ay, 25, bh, "Query Understanding\nand Paradigm Router",
-        ["claim-type tagging", "per-paradigm relevance"], fc="#FBFCFD")
+    # ---- 2: ASR + repair --------------------------------------------
+    x2, w2 = stage("ASR +\nLexicon Repair", "Ayurvedic-term biasing", 24)
+    cursor += gap
 
-    arrow(ax, 22.4, rowA, 26.6, rowA)
-    arrow(ax, 52.4, rowA, 56.6, rowA)
+    # ---- 3: router ----------------------------------------------------
+    x3, w3 = stage("Paradigm\nRouter", "claim-type tagging", 20)
+    cursor += gap
 
-    # entity-repair callout beneath the ASR box
+    # ---- 4: three paradigm indexes (compact cluster) -------------------
+    lx = cursor
+    lwid = 26
+    cluster_top, cluster_bot = 29.0, -5.0
     ax.add_patch(FancyBboxPatch(
-        (28, 44), 23, 12, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor=PANEL, edgecolor=GREY, linewidth=0.7,
-        linestyle=(0, (3, 2)), zorder=3))
-    ax.text(39.5, 52.6, "Entity repair", ha="center", fontsize=6.4,
-            fontweight="bold", color=INK, zorder=4)
-    ax.text(33.6, 47.6, "ashwa gandha", ha="center", fontsize=5.9, color=GREY, zorder=4)
-    ax.plot([29.6, 37.6], [47.9, 47.9], color=RED, lw=0.9, zorder=5)
-    ax.annotate("", xy=(41.2, 47.6), xytext=(38.8, 47.6),
-                arrowprops=dict(arrowstyle="-|>", color=LINE, lw=0.8), zorder=4)
-    ax.text(45.4, 47.6, "ashwagandha", ha="center", fontsize=5.7,
-            color=ALLO, fontweight="bold", zorder=4)
-    arrow(ax, 39.5, ay, 39.5, 56.6, color=GREY, lw=0.7)
-
-    # ============ three paradigm lanes =================================
-    lx, lwid = 88, 38
-    ax.add_patch(FancyBboxPatch(
-        (lx - 1.5, 34), lwid + 3, 46, boxstyle="round,pad=0.4,rounding_size=1.4",
+        (lx - 2.2, cluster_bot - 2.2), lwid + 4.4, cluster_top - cluster_bot + 4.4,
+        boxstyle="round,pad=0.4,rounding_size=1.6",
         facecolor="none", edgecolor=GREY, linewidth=0.9,
         linestyle=(0, (4, 3)), zorder=1))
-    ax.text(lx + lwid / 2, 88.0, "Per-Paradigm Retrieval over a",
-            ha="center", fontsize=7.6, fontweight="bold", color=INK)
-    ax.text(lx + lwid / 2, 84.0, "Provenance-Indexed Corpus",
-            ha="center", fontsize=7.6, fontweight="bold", color=INK)
+    ax.text(lx + lwid / 2, cluster_top + 2.6, "Per-paradigm retrieval",
+            ha="center", fontsize=8.8, fontweight="bold", color=INK, zorder=4)
 
+    lane_h = 9.6
     lanes = [
-        (64.5, ALLO, "Allopathic", "guidelines, MedlinePlus,\nWHO fact sheets"),
-        (50.0, AYUR, "Ayurveda", "AYUSH publications, Pharmacopoeia,\nclassical translations"),
-        (35.5, FIT, "Fitness and Lifestyle", "WHO activity guidelines,\nACSM position stands"),
+        (cluster_top - lane_h, ALLO, "Allopathic"),
+        (row - lane_h / 2, AYUR, "Ayurveda"),
+        (cluster_bot, FIT, "Fitness"),
     ]
-    for ly, color, name, sub in lanes:
+    for ly, color, name in lanes:
         ax.add_patch(FancyBboxPatch(
-            (lx, ly), lwid, 13.0, boxstyle="round,pad=0.3,rounding_size=1.0",
-            facecolor=color, edgecolor=color, alpha=0.13, linewidth=0, zorder=2))
-        ax.add_patch(Rectangle((lx, ly), 1.4, 13.0, facecolor=color,
-                               edgecolor="none", zorder=3))
-        ax.text(lx + 3.4, ly + 9.6, name, ha="left", fontsize=7.0,
-                fontweight="bold", color=color, zorder=4)
-        ax.text(lx + 3.4, ly + 4.6, sub, ha="left", fontsize=5.4,
-                color=LINE, zorder=4, linespacing=1.4)
-        ax.text(lx + lwid - 1.8, ly + 1.6, "top-k chunks", ha="right",
-                fontsize=5.1, color=GREY, style="italic", zorder=4)
-        arrow(ax, 82.4, rowA, lx - 0.8, ly + 6.5,
-              rad=0.10 if ly + 6.5 > rowA else -0.10)
+            (lx, ly), lwid, lane_h, boxstyle="round,pad=0.3,rounding_size=1.0",
+            facecolor=color, alpha=0.14, linewidth=0, zorder=2))
+        ax.add_patch(FancyBboxPatch(
+            (lx, ly), lwid, lane_h, boxstyle="round,pad=0.3,rounding_size=1.0",
+            facecolor="none", edgecolor=color, linewidth=1.4, zorder=3))
+        ax.text(lx + lwid / 2, ly + lane_h / 2, name, ha="center", va="center",
+                fontsize=9.2, fontweight="bold", color=color, zorder=4)
 
-    # dashed entity-error propagation path into retrieval
-    arrow(ax, 51.6, ay + 1.5, lx - 1.2, 40.0, color=RED, lw=0.9,
-          ls=(0, (3, 2)), rad=-0.18)
-    ax.text(68.5, 33.5, "entity error propagates", fontsize=5.6, color=RED,
-            style="italic", ha="center")
+    ax.text(lx + lwid / 2, cluster_bot - 4.6,
+            "each chunk tagged: paradigm, source,\nevidence level, claim type",
+            ha="center", va="top", fontsize=7.0, color=GREY, style="italic",
+            zorder=4, linespacing=1.5)
+    cursor = lx + lwid + gap + 2.0
 
-    # ============ provenance schema card ===============================
-    px, pw = 133, 36
+    # ---- 5: grounded generation -----------------------------------------
+    gx, gw = stage("Grounded\nGeneration", "per-claim citations", 22)
+    cursor += gap
+
+    # ---- 6: conflict check ----------------------------------------------
+    cx, cw = stage("Conflict\nCheck", "LLM judge, per paradigm", 20)
+    cursor += gap
+
+    # ---- 7: disclosure branch (two compact outcomes) ---------------------
+    bx = cursor
+    bw = 22
+    bh = 9.6
+    top_b = row + 1.2
+    bot_b = row - 1.2 - bh
     ax.add_patch(FancyBboxPatch(
-        (px, 48), pw, 32, boxstyle="round,pad=0.35,rounding_size=1.2",
-        facecolor=PANEL, edgecolor=LINE, linewidth=0.9, zorder=3))
-    ax.text(px + pw / 2, 76.2, "Provenance Record", ha="center", fontsize=7.2,
-            fontweight="bold", color=INK, zorder=4)
-    ax.text(px + pw / 2, 72.6, "(on every chunk and every claim)", ha="center",
-            fontsize=5.4, color=GREY, style="italic", zorder=4)
-    for i, fieldname in enumerate(
-            ["paradigm", "source id, section, URL", "source class",
-             "evidence level (ordinal, within paradigm)", "claim type"]):
-        ax.text(px + 2.4, 67.6 - i * 4.0, "\u2022 " + fieldname, ha="left",
-                fontsize=5.6, color=LINE, zorder=4)
-    ax.text(px + pw / 2, 42.8,
-            "carried through generation, so every\nsentence inherits its origin",
-            ha="center", fontsize=5.3, color=GREY, style="italic",
-            zorder=4, linespacing=1.4)
-    arrow(ax, lx + lwid + 1.6, 64.0, px - 0.8, 64.0, color=GREY, lw=0.8, ls=(0, (2, 2)))
-
-    # ============ ROW B: generation -> conflict -> safety -> TTS =======
-    gx, gw = 133, 36
-    box(ax, gx, by_, gw, bh, "Grounded Generation,\nPer-Claim Citations", fc="#FBFCFD")
-    for i, color in enumerate([ALLO, AYUR, FIT]):
-        yy = by_ + 5.6 - i * 3.4
-        ax.plot([gx + 4.0, gx + 24.0], [yy, yy], color=GREY, lw=1.7,
-                solid_capstyle="butt", alpha=0.45, zorder=4)
-        ax.add_patch(Rectangle((gx + 25.6, yy - 0.9), 3.4, 1.8,
-                               facecolor=color, edgecolor="none", zorder=4))
-    # lanes drop down into generation
-    arrow(ax, lx + lwid / 2, 33.6, gx - 0.8, rowB + 3.5, rad=-0.22)
-
-    cx, cw = 88, 38
-    box(ax, cx, by_, cw, bh, "Cross-Paradigm\nConflict Check",
-        ["compare claims across paradigms", "concordant  ->  grounded synthesis"],
-        fc="#FBFCFD")
-    arrow(ax, gx - 0.6, rowB, cx + cw + 0.6, rowB)
-
-    sx, sw = 44, 38
+        (bx, top_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
+        facecolor=FIT, alpha=0.14, linewidth=0, zorder=2))
     ax.add_patch(FancyBboxPatch(
-        (sx, by_), sw, bh, boxstyle="round,pad=0.35,rounding_size=1.2",
-        facecolor=RED, edgecolor=RED, alpha=0.13, linewidth=0, zorder=3))
-    ax.text(sx + sw / 2, by_ + bh - 4.2, "Safety Gate", ha="center", fontsize=7.6,
-            fontweight="bold", color="#9B3B3F", zorder=4)
-    ax.text(sx + sw / 2, by_ + 6.2,
-            "red flags  |  herb-drug interactions\ndosage bounds  |  escalate to clinician",
-            ha="center", fontsize=5.7, color=LINE, zorder=4, linespacing=1.5)
-    arrow(ax, cx - 0.6, rowB, sx + sw + 0.6, rowB)
+        (bx, top_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
+        facecolor="none", edgecolor=FIT, linewidth=1.3, zorder=3))
+    ax.text(bx + bw / 2, top_b + bh / 2, "Synthesis", ha="center", va="center",
+            fontsize=8.6, fontweight="bold", color=FIT, zorder=4)
 
-    box(ax, 2, by_, 36, bh, "TTS Spoken Response",
-        ["bounded answer or escalation", "provenance available on request"], fc="#FBFCFD")
-    arrow(ax, sx - 0.6, rowB, 38.6, rowB)
-
-    # ---- selective disclosure, beneath the conflict box ---------------
     ax.add_patch(FancyBboxPatch(
-        (cx, -12), cw, 17, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor=AYUR, edgecolor=AYUR, alpha=0.16, linewidth=0, zorder=2))
-    ax.text(cx + cw / 2, 0.6, "Selective Disclosure", ha="center", fontsize=7.0,
-            fontweight="bold", color="#A85A2A", zorder=4)
-    ax.text(cx + cw / 2, -6.4,
-            "state each paradigm's position and its\nevidence level, do not blend them",
-            ha="center", fontsize=5.6, color=LINE, zorder=4, linespacing=1.5)
-    arrow(ax, cx + cw / 2, by_ - 0.6, cx + cw / 2, 5.6, color=AYUR, lw=1.0)
-    ax.text(cx + cw / 2 + 12.5, 7.8, "discordant", ha="center", fontsize=5.4,
-            color=LINE, style="italic")
-
-    # ---- silent blending, crossed out ---------------------------------
+        (bx, bot_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
+        facecolor=AYUR, alpha=0.14, linewidth=0, zorder=2))
     ax.add_patch(FancyBboxPatch(
-        (gx, -10), gw, 11, boxstyle="round,pad=0.25,rounding_size=0.8",
-        facecolor="#EFEFEF", edgecolor=GREY, linewidth=0.7, zorder=2))
-    ax.text(gx + gw / 2, -5.0, "silent blending", ha="center", fontsize=6.0,
-            color=GREY, zorder=4)
-    ax.plot([gx + 3, gx + gw - 3], [-0.8, -8.4], color=RED, lw=1.1, zorder=5)
-    ax.plot([gx + 3, gx + gw - 3], [-8.4, -0.8], color=RED, lw=1.1, zorder=5)
-    ax.text(gx + gw / 2, 3.4, "the failure mode this system targets", ha="center",
-            fontsize=5.3, color=RED, style="italic")
+        (bx, bot_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
+        facecolor="none", edgecolor=AYUR, linewidth=1.3, zorder=3))
+    ax.text(bx + bw / 2, bot_b + bh / 2, "Disclosure", ha="center", va="center",
+            fontsize=8.6, fontweight="bold", color=AYUR, zorder=4)
+    cursor = bx + bw + gap
 
-    # ---- the two-sided safety balance ---------------------------------
-    ax.text(sx + sw / 2, 1.8, "both sides measured", ha="center", fontsize=5.5,
-            color=LINE, style="italic")
-    ax.plot([sx + 6, sx + sw - 6], [-2.4, -2.4], color=GREY, lw=0.9)
-    ax.plot([sx + sw / 2, sx + sw / 2], [-2.4, -0.4], color=GREY, lw=0.9)
-    ax.text(sx + 6, -6.0, "harmful\nresponse", ha="center", fontsize=5.3,
-            color=GREY, linespacing=1.4)
-    ax.text(sx + sw - 6, -6.0, "over-\nrefusal", ha="center", fontsize=5.3,
-            color=GREY, linespacing=1.4)
+    # ---- 8: safety gate ---------------------------------------------------
+    sx = cursor
+    sw = 20
+    box(ax, sx, y0, sw, h, "Safety Gate", ["escalate / bounded answer"],
+        fc="#FCECEC", ec=RED, title_size=TITLE, body_size=BODY, lw=1.3,
+        title_color="#9B3B3F")
+    cursor = sx + sw
 
-    # ============ logging strip ========================================
-    ax.add_patch(FancyBboxPatch(
-        (2, -26), 167, 9, boxstyle="round,pad=0.25,rounding_size=0.8",
-        facecolor="#FAFAFB", edgecolor=GREY, linewidth=0.7, zorder=2))
-    ax.text(85.5, -19.4, "Structured JSONL Logging at Every Stage", ha="center",
-            fontsize=6.8, fontweight="bold", color=INK, zorder=4)
-    ax.text(85.5, -23.8,
-            "transcript  |  retrieved chunks per paradigm  |  cited claims  |  "
-            "conflict flags  |  safety decisions  |  latency  |  tokens",
-            ha="center", fontsize=5.4, color=LINE, zorder=4)
+    ax.set_xlim(-2, cursor + 2)
+    ax.set_ylim(-16, 36)
+    ax.axis("off")
 
-    # ============ baselines legend =====================================
-    ax.add_patch(FancyBboxPatch(
-        (2, 84), 44, 16, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor="white", edgecolor=GREY, linewidth=0.7, zorder=3))
-    ax.text(4.4, 97.2, "Baselines compared", ha="left", fontsize=6.8,
-            fontweight="bold", color=INK, zorder=4)
-    for i, (mark, label, color) in enumerate([
-            ("\u25cb", "No-retrieval LLM", GREY),
-            ("\u25cb", "Generic RAG (single merged corpus)", ALLO),
-            ("\u25cf", "Paradigm-aware system (this work)", AYUR)]):
-        ax.text(5.2, 92.6 - i * 3.8, mark, fontsize=6.2, color=color,
-                va="center", zorder=4)
-        ax.text(9.0, 92.6 - i * 3.8, label, fontsize=5.7, color=LINE,
-                va="center", zorder=4)
+    # ============ arrows, main spine ======================================
+    arrow(ax, x1 + w1 + 0.6, row, x2 - 0.6, row)
+    arrow(ax, x2 + w2 + 0.6, row, x3 - 0.6, row)
+    arrow(ax, x3 + w3 + 0.6, row, lx - 0.6, row)
+    arrow(ax, lx + lwid + 0.6, lanes[0][0] + lane_h / 2, gx - 0.6, row + 3.0, rad=0.12)
+    arrow(ax, lx + lwid + 0.6, row, gx - 0.6, row)
+    arrow(ax, lx + lwid + 0.6, lanes[2][0] + lane_h / 2, gx - 0.6, row - 3.0, rad=-0.12)
+    arrow(ax, gx + gw + 0.6, row, cx - 0.6, row)
+    arrow(ax, cx + cw + 0.6, top_b + bh / 2, bx - 0.6, top_b + bh / 2, rad=-0.05)
+    arrow(ax, cx + cw + 0.6, bot_b + bh / 2, bx - 0.6, bot_b + bh / 2, rad=0.05)
+    ax.text(cx + cw + 1.0, top_b + bh + 1.8, "agree", fontsize=6.8, color=LINE,
+            style="italic", ha="left")
+    ax.text(cx + cw + 1.0, bot_b - 1.6, "disagree", fontsize=6.8, color=LINE,
+            style="italic", ha="left")
+    arrow(ax, bx + bw + 0.6, top_b + bh / 2, sx - 0.6, row + 2.6, rad=-0.10)
+    arrow(ax, bx + bw + 0.6, bot_b + bh / 2, sx - 0.6, row - 2.6, rad=0.10)
 
     fig.savefig(path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print(f"wrote {path}")
 
-
-# ----------------------------------------------------------------------
-# Figure 2: expected results  (ALL VALUES ARE ILLUSTRATIVE PLACEHOLDERS)
-# ----------------------------------------------------------------------
 
 def make_fig2(path: str) -> None:
     fig = plt.figure(figsize=(11.0, 4.5))
@@ -372,4 +311,7 @@ if __name__ == "__main__":
 
     here = os.path.dirname(os.path.abspath(__file__))
     make_fig1(os.path.join(here, "fig1_method.png"))
-    make_fig2(os.path.join(here, "fig2_results.png"))
+    # fig2_results.png is NOT generated here. make_fig2() above plots
+    # illustrative placeholder numbers, not real results, and was
+    # superseded by make_fig2_real.py, which plots Table 2's actual
+    # measured numbers. Run that script directly to regenerate fig2.
