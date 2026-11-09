@@ -1,4 +1,7 @@
-\documentclass[letterpaper]{article}
+% Anonymous review build. Delete `submission' for the camera-ready:
+% that restores the author/affiliation block and the Acknowledgments
+% section (which is guarded by \showauthors@on below) automatically.
+\documentclass[letterpaper,submission]{article}
 \usepackage{aaai2027}
 \usepackage[hyphens]{url}
 \usepackage{graphicx}
@@ -23,11 +26,7 @@
 Attributing Claims and Disclosing Disagreement Across\\
 Allopathic, Ayurvedic and Fitness Knowledge}
 
-% NOTE: AAAI-27 review is double-blind. For the review submission, add the
-% `submission' class option above -- the aaai2027 class then prints
-% "Anonymous submission" and suppresses \affiliations automatically -- and
-% comment out the Acknowledgments section, which the instructions also
-% require to be omitted. Restore both for camera-ready.
+% Suppressed automatically in `submission' mode by the aaai2027 class.
 \author{
     Harshul Jain\textsuperscript{\rm 1},
     Parv Khatri\textsuperscript{\rm 1},
@@ -795,10 +794,15 @@ with real statistical power, clinician review of the safety labels, and an
 evaluation that finally includes real speech rather than written
 stand-ins for it.
 
+% AAAI-27 requires acknowledgements to be omitted from review submissions.
+% \showauthors@on is emptied by the class's `submission' option, so this
+% section appears only in the de-anonymized camera-ready build.
+\if T\showauthors@on
 \section*{Acknowledgments}
 
 This project began from a starter kit and mentorship provided by Vizuara
 AI Labs; we thank them for that support.
+\fi
 
 {\small
 \bibliographystyle{plainnat}
