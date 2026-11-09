@@ -1,0 +1,56 @@
+flowchart TB
+    subgraph Row1[" "]
+    direction LR
+    A["Spoken Health Query<br/><i>'ashwagandha +<br/>thyroid medicine?'</i>"] --> B["ASR, Ayurvedic-<br/>Term Biasing<br/>Whisper + ~400-term<br/>biasing lexicon"]
+    B --> B1["Entity repair<br/>ashwa gandha &rarr; ashwagandha"]
+    B --> C["Query Understanding<br/>and Paradigm Router<br/>claim-type tagging"]
+
+    C --> D1["Allopathic<br/>guidelines, MedlinePlus,<br/>WHO sheets"]
+    C --> D2["Ayurveda<br/>AYUSH pubs,<br/>Pharmacopoeia"]
+    C --> D3["Fitness and Lifestyle<br/>WHO activity guidelines,<br/>ACSM stands"]
+
+    D1 --> E["Provenance Record<br/>paradigm, source id/section/URL,<br/>source class, evidence level,<br/>claim type &mdash; carried through generation"]
+    D2 --> E
+    D3 --> E
+    end
+
+    subgraph Row2[" "]
+    direction LR
+    F["Grounded Generation<br/>Per-Claim Citations"] --> G["Cross-Paradigm<br/>Conflict Check"]
+
+    G -->|concordant| H1["Grounded<br/>Synthesis"]
+    G -->|discordant| H2["Selective Disclosure<br/>state each paradigm's position<br/>and evidence level, do not blend"]
+
+    H1 --> I["Safety Gate<br/>red flags, herb-drug interactions,<br/>dosage bounds, escalate to clinician"]
+    H2 --> I
+
+    I --> J["TTS Spoken Response<br/>bounded answer or escalation"]
+    end
+
+    E --> F
+
+    classDef query fill:#FFD9DE,stroke:#000000,color:#000000,stroke-width:2px
+    classDef asr fill:#BEE3FF,stroke:#000000,color:#000000,stroke-width:2px
+    classDef router fill:#E3E3E8,stroke:#000000,color:#000000,stroke-width:2px
+    classDef allo fill:#9FC5F8,stroke:#000000,color:#000000,stroke-width:2px
+    classDef ayur fill:#FFC894,stroke:#000000,color:#000000,stroke-width:2px
+    classDef fit fill:#9BE8B4,stroke:#000000,color:#000000,stroke-width:2px
+    classDef prov fill:#D6D9E0,stroke:#000000,color:#000000,stroke-width:2px
+    classDef gen fill:#B9F3CB,stroke:#000000,color:#000000,stroke-width:2px
+    classDef conflict fill:#E3C3FF,stroke:#000000,color:#000000,stroke-width:2px
+    classDef safety fill:#FFB3B3,stroke:#000000,color:#000000,stroke-width:2px
+    classDef tts fill:#9FF0E3,stroke:#000000,color:#000000,stroke-width:2px
+    classDef rowbg fill:none,stroke:none
+
+    class A query
+    class B,B1 asr
+    class C router
+    class D1 allo
+    class D2 ayur
+    class D3 fit
+    class E prov
+    class F,H1 gen
+    class G,H2 conflict
+    class I safety
+    class J tts
+    class Row1,Row2 rowbg

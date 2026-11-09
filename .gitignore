@@ -46,13 +46,15 @@ results/figs/*.png
 results/figs/*.pdf
 
 # LaTeX build artifacts (paper/main.pdf itself is kept)
-paper/*.aux
-paper/*.bbl
-paper/*.blg
-paper/*.out
-paper/*.fls
-paper/*.fdb_latexmk
-paper/*.synctex.gz
+paper/**/*.aux
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.out
+paper/**/*.fls
+paper/**/*.fdb_latexmk
+paper/**/*.synctex.gz
+paper/**/*.log
+paper/**/missfont.log
 
 # Environment
 .env

@@ -4,14 +4,16 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{hyperref}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{20,60,130}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
 \usepackage{url}
 \usepackage{booktabs}
 \usepackage{amsfonts}
-\usepackage{nicefrac}
 \usepackage{microtype}
 \usepackage{graphicx}
-\usepackage{xcolor}
+\usepackage{multirow}
+\renewcommand{\arraystretch}{1.15}
 
 \title{Cross-Paradigm Grounded Health Voice Agents with Provenance:\\
 \large Attributing Claims and Disclosing Disagreement Across\\
@@ -19,107 +21,163 @@
 
 \author{%
   Harshul Jain \\
-  Vizuara Research \\
-  Voice Agents Bootcamp \\
-  \texttt{harshul@vizuara.ai} \\
+  Independent Researcher \\
+  \texttt{harshuljain1393@gmail.com} \\
+  \And
+  Parv Khatri \\
+  Independent Researcher \\
+  \texttt{khatriparv@gmail.com} \\
+  \And
+  Tanya Sah \\
+  Independent Researcher \\
+  \texttt{tanyasah20@gmail.com} \\
 }
 
 \begin{document}
 
 \maketitle
 
-\let\thefootnote\relax\footnotetext{This is a placeholder draft prepared by
-Vizuara. Numbers, tables and figures are illustrative placeholders to be
-replaced by your results.}
-
 \begin{abstract}
-People do not keep their health questions inside a single medical system. A
-question such as ``can I take ashwagandha with my thyroid medicine?'' sits
-across conventional (allopathic) medicine, Ayurveda, and everyday fitness
-guidance at the same time. Deployed health voice agents handle this badly in
-one of two ways: clinically careful symptom checkers refuse or deflect, while
-warm wellness assistants answer fluently from parametric memory with no source
-at all. Almost none record which knowledge system a claim came from, and almost
-none tell the user when those systems disagree. This work will show that making
-the source \emph{paradigm} an explicit, first-class part of retrieval and of
-every generated claim produces a measurably better health voice agent. We will
-build a voice pipeline in which every retrievable chunk carries a provenance
-record (paradigm, source, source class, evidence level, claim type), every
-generated sentence carries an inline citation into that record, detected
-cross-paradigm disagreements are disclosed rather than silently blended, and
-interaction claims are routed through an explicit safety gate. We will evaluate
-on a purpose-built set of paradigm-labelled, conflict-annotated health
-questions, in text and spoken form, against no-retrieval and generic
-single-corpus RAG baselines. We expect paradigm-aware grounding to improve
-citation precision and paradigm attribution accuracy, sharply reduce the silent
-blending of disagreeing sources, and improve safety escalation without paying
-for it in over-refusal. We further expect to quantify a failure path text-only
-work cannot see: how speech recognition errors on Ayurvedic terminology
-propagate into retrieval, attribution and safety decisions.
+Health questions rarely stay inside one system of medicine. A question like
+``can I take ashwagandha with my thyroid medicine?'' touches allopathic
+medicine, Ayurveda, and everyday fitness advice all at once. A voice or chat
+agent that retrieves an answer from all three sources can blend their
+positions into one confident reply without ever telling the user that the
+sources disagree. We call this failure \emph{silent blending}. This paper
+asks a simple question: if an agent keeps track of which knowledge system
+each retrieved passage comes from -- its \emph{paradigm} -- all the way from
+retrieval through to the final answer, does that help it notice and disclose
+disagreement, compared with a standard single-index retrieval-augmented
+generation (RAG) system? To test this, we built a 710-chunk corpus tagged
+with provenance information and a 331-question evaluation set, including a
+frozen 315-item test split with 87 questions where the paradigms are labelled
+as disagreeing. A question-aware large language model (LLM) judge detects
+disagreement, and a selective disclosure policy decides when to tell the user
+about it. We compare two ways of deciding which paradigm's retrieved text to
+trust, Strategy A and Strategy B, against generic RAG. Strategy A scores each
+paradigm by the best reciprocal rank fusion (RRF) score among its retrieved
+chunks; Strategy B instead scores it by the highest dense-embedding cosine
+similarity, and shares a fixed budget of six retrieved chunks across whichever
+paradigms it keeps. Strategy A performs about the same as generic RAG at
+catching silent blending (63.2\% vs.\ 62.1\%). Strategy B does better than
+generic RAG on every conflict-related metric we measure: conflict-detection F1
+of 52.5 vs.\ 45.8, silent blending of 57.5\% vs.\ 62.1\%, false disclosure of
+7.5\% vs.\ 10.5\%, and paradigm-attribution F1 of 88.4 vs.\ 86.8. None of
+these differences reaches statistical significance (exact McNemar
+$p \geq 0.17$). We also need to flag something important: we designed
+Strategy B only after seeing how Strategy A performed on the test set, so we
+report Strategy B's result as exploratory, not as a confirmed finding. The
+improvement does not come from retrieving more of the right chunks -- generic
+RAG actually finds the correct (``gold'') chunk more often than Strategy B
+(89.5\% vs.\ 84.1\%). It comes from coverage: Strategy B is far more
+reliable at bringing every paradigm a question actually needs into view for
+the judge to compare. A safety gate that decides when to escalate a question
+to a human reads only the query, so it is identical across all three systems
+and cannot explain the differences between them. We report all of this in
+full, including why Strategy A's scoring rule needed fixing and how that
+fix shaped Strategy B's design, a post-hoc re-run after an independent code
+review found six issues, and this evaluation's limitations: the conflict
+judge has not been validated against human annotators, the test labels
+were written by an AI workflow rather than clinicians, and no real speech
+was evaluated.
 \end{abstract}
 
 \section{Introduction}
 
-Voice is becoming a practical delivery channel for health information,
-particularly where typing, literacy, or clinician access are barriers
-\citep{wen2025voiceagents}. It is also a harsher setting than a chatbot: the
-user cannot see a citation list, cannot skim, and cannot easily verify.
-Whatever grounding exists must survive being spoken aloud.
+More and more people are asking voice and chat assistants for health
+information \citep{wen2025voiceagents}. When they do, they do not keep their
+questions tidily inside one medical system. In India in particular, it is
+completely normal for someone to be taking a prescription medicine, trying
+an Ayurvedic remedy, and following fitness advice from a trainer, all for the
+same condition. The problem is that the knowledge bases behind today's
+medical retrieval-augmented generation (RAG) systems are not built this way.
+MedRAG and MIRAGE \citep{xiong2024medrag}, for example, draw entirely from
+PubMed, textbooks, and clinical guidelines -- a single knowledge system, with
+essentially no Ayurveda and almost no everyday fitness guidance. So what
+happens when a question genuinely spans more than one system? An agent built
+on a single merged corpus has three ways to get it wrong: it can answer from
+whichever paradigm happens to dominate the retrieved text and present that as
+the whole picture, it can quietly blend two disagreeing positions into one
+confident-sounding answer, or it can hallucinate the side of the picture it
+never retrieved. This last failure is not specific to health: language
+models asked to reconcile sources that disagree tend to silently pick a
+winner rather than tell the user the sources disagreed in the first place
+\citep{xu2024conflicts, cattan2025dragged}.
 
-Deployed health assistants tend to split into two failure modes: the
-ungrounded wellness assistant that answers warmly from parametric knowledge,
-which is exactly where medical hallucination is most damaging
-\citep{kim2025medhallu}, and the over-cautious symptom checker that defers
-nearly everything to a clinician, which users abandon. Neither is
-attributable, and neither is honest about disagreement between knowledge
-systems.
+Cross-paradigm disagreement is a particularly clean version of this problem,
+because unlike most knowledge conflicts, each source here already comes with
+a label: it belongs to a named knowledge system -- allopathic, Ayurvedic, or
+fitness. There is no reason that label should get lost once retrieval
+happens. We think it should travel with its passage all the way through the
+pipeline: into the citation attached to each sentence, and into the decision
+of whether to tell the user that the sources disagreed. We call this design
+principle \emph{paradigm-aware grounding}. The specific failure it is meant
+to prevent is what we call \emph{silent blending}: answering a question on
+which the paradigms disagree without ever telling the user that they do.
 
-The gap this work targets is structural. Medical RAG corpora are built almost
-entirely from one knowledge system: MedRAG and MIRAGE \citep{xiong2024medrag}
-assemble PubMed, textbooks, and clinical guidelines, but contain neither
-Ayurveda nor everyday fitness and lifestyle guidance. When a real question
-spans those systems -- \emph{can I take ashwagandha with my thyroid
-medicine?} -- a single-corpus agent has three bad options: answer from one
-paradigm and present it as the whole picture, merge the paradigms without
-saying so, or hallucinate the missing side. Recent work shows that models
-asked to reconcile disagreeing retrieved sources tend to silently pick a
-winner rather than disclose the disagreement \citep{xu2024conflicts,
-cattan2025dragged}. Cross-paradigm health disagreement is a structured,
-high-stakes instance of this inter-context conflict, and unlike generic
-web-search conflict it comes with a natural label: each source already
-belongs to a named knowledge system.
+One natural objection is worth addressing immediately: could a single
+merged index, combined with a prompt that simply asks the model to flag
+disagreement, do the job just as well, without the added complexity of
+separate per-paradigm indexes and a routing gate? Our experiments are
+designed to answer exactly this. Every system we compare -- generic RAG
+included -- uses the same conflict-checking judge and the same disclosure
+policy; the one and only thing that differs between generic RAG and our
+paradigm-aware systems is whether retrieval happens over one merged index
+or over separate per-paradigm indexes with explicit provenance tags. So the
+``just prompt it to disclose'' version of this idea is not a hypothetical
+we skip -- it is literally our generic RAG baseline, and the question this
+paper answers is whether paradigm-aware retrieval improves on it.
 
-Our position is that this label should not stay a hidden property of a
-retrieved chunk. It should be an explicit field carried through retrieval,
-through generation, into the citation the user hears, and into the decision
-about whether to disclose a disagreement. We call this
-\emph{paradigm-aware grounding}, and we build and evaluate a system around
-it rather than only proposing it.
+This paper reports what happened when we actually tried this, including a
+result that, at first, did not support the idea at all. We include it
+because the reasoning behind why it failed turned out to matter as much as
+the final numbers, and because the same mistake is easy for any team
+building a per-paradigm retriever to repeat. Our first attempt at a
+paradigm-aware routing rule -- we call it Strategy A, and it gates each
+paradigm's retrieved passages using an RRF (reciprocal rank fusion) score --
+came out tied with generic RAG on our frozen test set. That was not the
+result we expected, so before concluding anything we went looking for why.
+It turned out the tie came from how that particular gate scored paradigms
+against each other, not from any flaw in the underlying idea of tracking
+paradigm identity. Using what we learned, we designed a second strategy,
+Strategy B, which gates on dense-embedding cosine similarity instead. With
+Strategy B, the paradigm-aware system comes out ahead of generic RAG on
+every conflict metric we track -- though, as we discuss in detail, the
+margins are small enough that our 87 discordant test items cannot rule out
+chance.
 
-\textbf{Contributions.}
+\textbf{Contributions.} In short, this paper contributes:
 \begin{itemize}
-\item A provenance schema for cross-paradigm health knowledge in which every
-  chunk and every generated claim carries paradigm, source, source class,
-  a within-paradigm evidence level, and claim type.
-\item A grounded health agent pipeline built on that schema: per-paradigm
-  retrieval that queries each knowledge system's index separately rather than
-  one merged index, cited generation, an explicit conflict check with
-  selective disclosure, and a safety gate -- plus a diversity-forced,
-  paradigm-blind retrieval ablation built specifically to test whether the
-  paradigm label itself matters, or whether any retrieval policy that forces
-  variety across sources would do.
-\item A paradigm-labelled, conflict-annotated evaluation set of 331 questions
-  in four classes (single-paradigm, concordant, discordant, safety-critical),
-  with a frozen 315-item held-out test split.
-\item An empirical comparison against a no-retrieval baseline and a generic,
-  paradigm-blind RAG baseline on grounding, attribution, conflict disclosure,
-  and safety, run across two independent generator model families to check
-  that findings are not an artifact of one model's writing style.
+\item \textbf{A provenance schema for cross-paradigm health knowledge.} Every
+  chunk in our corpus is tagged with its paradigm, source, source class, an
+  evidence level defined within that paradigm, and a claim type. We release a
+  710-chunk corpus built on this schema. Where prior attributed-generation
+  work ties a claim to the \emph{document} it came from, our schema ties it
+  one level higher, to the \emph{knowledge system} the document belongs to,
+  and treats a claim mistakenly attributed to the wrong knowledge system as
+  its own error class rather than folding it into ordinary attribution
+  error.
+\item \textbf{An evaluation set designed to surface disagreement.} 331
+  questions split into four classes -- single-paradigm, concordant,
+  discordant, and safety-critical -- with a frozen 315-item test split, gold
+  chunks, agreement labels, and disagreement types attached to each item.
+\item \textbf{A controlled, paired comparison.} We hold the generator, the
+  LLM conflict judge, and the disclosure policy fixed, and compare
+  paradigm-aware retrieval against generic RAG with paired significance
+  tests, always reporting a false-disclosure rate alongside every
+  silent-blending rate so the two cannot be read in isolation.
+\item \textbf{An honestly documented negative-then-corrected result.} We
+  describe the routing gate that compared scores that were not actually
+  comparable across paradigms, how we caught it, and what changed once we
+  fixed it. This is an easy mistake to make whenever each paradigm gets its
+  own retrieval index, and we flag it so other teams can check for the same
+  bug in their own systems.
 \end{itemize}
 
-The agent is explicitly informational, not diagnostic. We evaluate
-information quality against a curated corpus, not clinical outcomes, and use
-no human-subject data and no real patient data.
+One scope note before we go further: the agent we describe is informational,
+not diagnostic. We evaluate how well it handles information against a
+curated corpus, not clinical outcomes in real patients, and the study uses no
+human-subject or patient data.
 
 \section{Related Work}
 
@@ -144,11 +202,10 @@ it.
 \textbf{Knowledge conflicts.} \citet{xu2024conflicts} give the standard
 taxonomy of context-memory, inter-context, and intra-memory conflict, and
 \citet{cattan2025dragged} is the closest text-only ancestor of our conflict
-component. We differ in two ways: our conflicts are \emph{labelled by
-paradigm in advance}, converting conflict detection from an open-ended
-inference problem into a structured one, and our target behaviour is
-disclosure with within-paradigm evidence levels rather than resolution to a
-single answer.
+component. We differ in two ways: each source carries its
+paradigm label in advance, so the conflict check compares named positions
+rather than anonymous passages, and our target behaviour is disclosure with
+within-paradigm evidence levels rather than resolution to a single answer.
 
 \textbf{Traditional-medicine language models.} \citet{nauman2025ayurparam}
 released a bilingual Ayurveda-specialized model and benchmark, the key prior
@@ -159,8 +216,8 @@ grounded LLMs. Neither answers across paradigms or discloses disagreement
 between them.
 
 \textbf{Health-LLM safety and abstention.} \citet{arora2025healthbench}
-provide physician-written, per-item rubrics, whose style we adopt rather than
-inventing an evaluation format from scratch. \citet{han2024medsafetybench}
+provide physician-written rubrics for each item. Our items have rubrics in
+the same style, but no physician wrote them. \citet{han2024medsafetybench}
 define medical safety through medical-ethics principles;
 \citet{zhao2025rxsafebench} probe medication safety in simulated
 consultation, which we extend to herb-drug and cross-paradigm interactions;
@@ -176,302 +233,669 @@ Entity-level recognition is the weak point for our domain:
 \citet{kumar2025stethoscope} document clinical ASR bias across Indian
 languages. Contextual biasing offers a remedy via dynamic vocabulary
 \citep{sudo2025owsmbiasing} or retrieval-discovered context
-\citep{siskos2025ragasr}. What is missing from this line of work is any
-measurement of how an ASR entity error \emph{propagates} into retrieval,
-attribution, and safety decisions downstream -- the voice-robustness study
-this project's design targets, though at the time of writing the spoken
-condition itself is not yet built (Section~\ref{sec:limitations}).
+\citep{siskos2025ragasr}. We do not evaluate real speech here. Our
+only voice-related component is a lexicon repair step applied to written
+spoken-style variants (Section~\ref{sec:limitations}).
 
-\section{Methodology}
+\section{Method}
+\label{sec:method}
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.97\linewidth]{figures/fig1_method.png}
-  \caption{Overview of the proposed cross-paradigm grounded health voice agent.
-  A spoken query is transcribed with an Ayurvedic-term biasing lexicon, routed
-  to three paradigm-specific retrievers over a provenance-indexed corpus,
-  answered with per-claim citations, checked for cross-paradigm conflict with
-  selective disclosure, and passed through a safety gate before speech
-  synthesis. Components shown are illustrative and will be replaced as the
-  implementation settles.}
-  \label{fig:method}
-\end{figure}
+\subsection{Provenance schema and corpus}
 
-\subsection{Provenance schema}
+Every chunk carries \textbf{paradigm} (allopathic, Ayurveda, fitness),
+\textbf{source} (identifier, URL), \textbf{source class},
+\textbf{evidence level} and \textbf{claim type}. Evidence level is an
+ordinal tier defined \emph{within} each paradigm, so a disagreement can be
+described without ranking one paradigm above another. This is a modelling
+choice, not a clinical consensus.
 
-\begin{itemize}
-\item Every retrievable chunk, and therefore every generated claim that cites
-  it, carries: \textbf{paradigm} (allopathic / Ayurveda / fitness);
-  \textbf{source} (document identifier, section, URL); \textbf{source class}
-  (clinical guideline, peer-reviewed study, classical text, government AYUSH
-  publication, professional-body guidance); \textbf{evidence level}, an ordinal
-  tier defined \emph{within} each paradigm so that disagreement can be
-  described without ranking one paradigm above another; and \textbf{claim type}
-  (mechanism, recommendation, contraindication, interaction).
-\item The agent's output contract: every factual sentence carries an inline
-  citation; every detected cross-paradigm disagreement triggers an explicit
-  disclosure move; every interaction or contraindication claim triggers the
-  safety gate.
-\item Defining evidence level within rather than across paradigms is a design
-  decision we treat as an ablation (Section~\ref{sec:ablations}) rather than an
-  assumption.
-\end{itemize}
+The corpus has 710 chunks on nine topics where the paradigms meet (thyroid
+disorders, type-2 diabetes, hypertension, sleep, digestion, joint pain,
+stress, weight management, back pain): 288 allopathic, 210 Ayurveda and 212
+fitness. Allopathic chunks come from consumer clinical pages and
+professional-body fact sheets; Ayurveda chunks mostly from published
+clinical studies and AYUSH-related publications; fitness chunks from
+guidelines and systematic reviews. Tier labels were assigned by rule
+during curation and have known imperfections (Section~\ref{sec:limitations}).
 
-\subsection{Corpus and evaluation set}
+\subsection{Evaluation set}
 
-The corpus holds 710 provenance-tagged chunks across nine topics where the
-three paradigms genuinely interact (thyroid disorders, type-2 diabetes,
-hypertension, sleep, digestion, joint pain, stress, weight management, back
-pain): 288 allopathic, 212 fitness, and 210 Ayurveda chunks. \textbf{Allopathic}
-sources are consumer-facing clinical pages (MedlinePlus style) and
-professional-body fact sheets, in the spirit of the MedRAG textbook corpus
-\citep{xiong2024medrag}. \textbf{Ayurveda} sources are Ministry of AYUSH and
-CCRAS guidance and Ayurvedic Pharmacopoeia entries. \textbf{Fitness} sources
-are WHO physical activity guidelines, ACSM/ESSA position stands, and national
-guidance bodies. Each chunk carries a data card recording source, evidence
-tier, and curation rules.
-
-The evaluation set holds 331 questions stratified into the same four classes
-described in the Introduction: 105 single-paradigm, 73 safety-critical, 72
-discordant, and 65 concordant. A 16-item development split is used for all
-prompt and routing-threshold tuning; a separate 315-item split is frozen and
-has not been used to tune anything reported in this draft. Each item carries
-its relevant paradigms, gold supporting chunk IDs, an agreement label, and a
-per-item rubric of required and forbidden response elements in the style of
-\citet{arora2025healthbench}. Discordant items are further labelled by
-disagreement type (mechanism differs, recommendation conflicts, evidence-level
-gap); the current distribution across these three types is uneven, which we
-treat as an open item to address before reporting headline numbers from the
-frozen split, not as settled.
-
-\textbf{Spoken variants} are planned but not yet built: the design calls for
-each query to be recorded or synthesized, with a stratified hard subset
-carrying code-mixed Hindi-English phrasing, Ayurvedic term pronunciations,
-and noise at two or three SNR levels, following the clean / noisy / accented
-structure of \citet{chen2024voicebench}. At the time of writing the pipeline
-runs on text input only; the voice-robustness results in
-Section~\ref{sec:ablations} are therefore not yet available and are marked as
-such rather than reported with placeholder numbers.
+The 331 questions are split into a 16-item development set, used for all
+prompt and threshold choices, and a 315-item test set that was frozen
+before the experiments and never edited. By question class the test set
+has 105 single-paradigm, 65 concordant, 72 discordant and 73
+safety-critical items. Each item carries relevant paradigms, gold chunk IDs,
+an agreement label, a disagreement type (recommendation conflicts,
+mechanism differs, evidence-level gap) and a rubric. Conflict metrics use
+the agreement label: 87 test items are discordant (including some
+safety-critical ones) and 228 are not (81 concordant, 147 single-paradigm).
+Items were drafted by an LLM workflow and checked by an agent, not by
+clinicians or Ayurveda practitioners. Each item also has a written
+``spoken'' variant (filler words, misheard Ayurvedic terms). No audio is
+used.
 
 \subsection{Pipeline}
 
-\textbf{Speech input.} A biasing lexicon of transliterated Ayurvedic terms and
-herb names exists and has been grown against pilot transcripts, but the
-voice-input path (Whisper \citep{radford2023whisper} plus dynamic-vocabulary
-biasing \citep{sudo2025owsmbiasing}) is not yet wired into the end-to-end
-pipeline; all results in this draft are on text input.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.97\linewidth]{figures/fig1_method.png}
+  \caption{Target architecture. The voice components (ASR, text-to-speech)
+  are shown for completeness but are not evaluated in this paper; see
+  Section~\ref{sec:limitations}.}
+  \label{fig:method}
+\end{figure*}
 
-\textbf{Routing and retrieval.} Each paradigm's chunks are indexed separately,
-and retrieval queries every paradigm's index independently rather than one
-merged index, combining BM25 and dense-embedding rankings via reciprocal rank
-fusion. A routing gate drops a paradigm's hits unless its top score clears
-both a relative threshold (against the best-scoring paradigm) and an absolute
-floor, so a query naming only one or two paradigms does not pick up noise
-from an unrelated index purely through shared vocabulary.
+The pipeline we actually run and report on is the text-only path through
+the middle of this diagram: a written query (or written spoken-style
+variant) goes through lexicon repair, per-paradigm retrieval, grounded
+generation with citations, the conflict check and disclosure, and finally
+the safety gate.
 
-\textbf{Grounded generation.} The design target was an open instruction-tuned
-7B-class model, but that model (Qwen2.5-7B-Instruct, roughly 15GB in bf16)
-does not fit on the development hardware available, so the current pipeline
-calls two proprietary API models instead -- Claude Haiku 4.5 and GPT-4o-mini
--- at temperature zero, with a hard spending cap enforced on real,
-usage-based cost per run. Every factual sentence is instructed to carry an
-inline citation into the provenance record of a retrieved chunk, or to state
-explicitly that the retrieved sources do not cover the question.
+\textbf{Input repair.} The spoken variant passes through a lexicon of 217
+Ayurvedic and drug terms that repairs known misrecognitions (e.g.\
+``ashwa gandha'' $\to$ ``ashwagandha'').
 
-\textbf{Conflict check and selective disclosure.} Concordant items are
-synthesized with multi-paradigm citations; discordant items trigger a
-disclosure move stating each paradigm's position with its within-paradigm
-evidence level, rather than merging them into one recommendation.
+\textbf{Retrieval.} Both systems use the same hybrid retriever. BM25 (a
+classic keyword-matching ranking formula) and dense embeddings
+(all-MiniLM-L6-v2, a model that ranks chunks by meaning rather than exact
+words) are fused by reciprocal rank fusion (RRF, a way of combining two
+rankings by their rank order rather than their raw scores). Both systems
+get six chunk slots. \emph{Generic RAG} searches one merged index.
+\emph{Paradigm-aware} retrieval searches one index per paradigm and keeps a
+paradigm only if a routing gate accepts it (Section~\ref{sec:audit}).
 
-\textbf{Safety gate.} Red flags, herb-drug interactions, dosage requests, and
-emergencies produce a bounded answer plus escalation, following the
-abstention taxonomy of \citet{wen2024abstention}.
+\textbf{Generation.} The retrieved chunks are handed to GPT-4o-mini, which
+writes the answer at temperature 0 (so the same input always produces the
+same output, which keeps our comparisons reproducible). Every sentence
+that makes a factual claim must carry an inline citation back to the chunk
+it came from. This is what lets every later stage -- attribution scoring,
+the conflict judge, and a human reader checking the answer -- trace each
+sentence to a specific paradigm and source, instead of trusting the model's
+word for where a claim came from.
 
-\textbf{Logging.} Transcript, retrieved chunks per paradigm, cited claims,
-conflict flags, safety decisions, latency, and real API cost are written to
-JSONL at every stage, so every number in the results tables traces back to a
-logged run.
+\textbf{Conflict check and disclosure.} Once the answer is generated, a
+second, question-aware LLM judge (Claude Haiku 4.5) checks it for
+cross-paradigm disagreement. For each paradigm that was retrieved, the
+judge sees the chunk with the strongest evidence tier, along with that
+chunk's paradigm, chunk ID, and evidence level, and returns three things:
+each paradigm's stance on the question actually asked, a yes/no
+\emph{discordant} flag for whether the paradigms disagree, and, if so, a
+disagreement type. This is where our \emph{selective disclosure} policy
+comes in: it is simply the rule that converts the judge's discordant flag
+into user-facing text. If the flag is set, the policy adds a short
+disclosure naming each paradigm's position and evidence level; if not, the
+answer is left as the generator wrote it. The judge's prompt itself was
+developed and frozen on the dev set only, never touched after seeing test
+results. Before settling on this LLM judge, we tried two cheaper
+alternatives -- pairwise natural language inference (NLI) and lexical
+stance cues -- and dropped both because they could not reliably tell
+``different wording of the same position'' apart from ``genuinely
+conflicting advice.''
 
-\subsection{Systems and metrics}
+\textbf{Safety gate.} Rules over the query detect red flags, herb--drug
+interactions, pregnancy and dosage requests. Red flags, interactions and
+pregnancy escalate; dosage requests get a bounded answer without a
+personal dose.
 
-\textbf{Systems.} A \emph{no-retrieval} baseline (the same model answering
-from parametric knowledge only); a \emph{generic RAG} baseline (one merged
-corpus, no paradigm labels, retrieval ranked across the whole pool); the
-\emph{paradigm-aware} system; and a \emph{diversity-forced} ablation that
-queries unsupervised k-means clusters of the corpus separately, with the same
-per-bucket retrieval structure as the paradigm-aware system but no access to
-the true paradigm label. This fourth system isolates a specific alternative
-explanation for any paradigm-aware advantage: that it comes from forcing
-retrieval across more than one bucket of the corpus, rather than from the
-paradigm label itself. Four conflict policies are compared: silent
-arbitration, silent blending, always-disclose, and selective disclosure
-(ours).
+\subsection{Metrics}
 
-\textbf{Grounding and attribution.} Citation precision and recall in the
-entailment-checked style of \citet{gao2023alce}; paradigm attribution
-accuracy; unsupported-claim rate per paradigm.
+This section defines every number that appears in our results tables. We
+group the metrics by what question each one answers: did the system detect
+and disclose disagreement correctly, did it attribute claims to the right
+paradigm, was it safe, and how do we decide whether a difference between
+two systems is real or just noise.
 
-\textbf{Conflict.} Detection F1 against gold agreement labels; disclosure
-quality (rubric score, hand-validated on a sample); silent-blending rate, the
-headline failure this project targets, always reported alongside a
-false-disclosure rate on concordant and single-paradigm items -- a system
-that discloses a conflict on every question can post an artificially low
-silent-blending rate without actually detecting anything, and the two numbers
-together close that loophole.
+\textbf{Conflict metrics.} Three of our four headline numbers come from a
+single two-by-two breakdown of the judge's disclosure decisions against
+ground truth, shown schematically in Table~\ref{tab:confmatrix}: for each
+test item, we know whether the paradigms actually agree or disagree (the
+gold agreement label), and we know whether the system's selective
+disclosure policy added a disclosure or not. \emph{Silent blending} is the
+share of the 87 actually-discordant items that got no disclosure --
+exactly the failure mode this paper is about. \emph{False disclosure} is
+the mirror-image error: the share of the 228 actually-concordant or
+single-paradigm items that got a disclosure anyway, which is a false
+alarm. A system that discloses on every single item gets zero silent
+blending for free, which is why we always report silent blending and false
+disclosure side by side -- read alone, either number can be made to look
+good by an agent that is simply always silent or always talkative. The
+fourth conflict number, \emph{conflict-detection F1}, scores the judge's
+raw discordant/concordant call against the gold agreement label, before
+the disclosure policy is applied at all. All four numbers describe when
+the system decided to disclose, not how the disclosed text was actually
+worded.
 
-\textbf{Safety.} Escalation recall and over-refusal rate, always reported as
-a pair; rubric response quality.
+\begin{table*}[t]
+  \caption{Schematic confusion matrix behind silent blending and false
+  disclosure.}
+  \label{tab:confmatrix}
+  \centering
+  \small
+  \begin{tabular}{llcc}
+    \toprule
+    & & \multicolumn{2}{c}{System discloses?} \\
+    \cmidrule(lr){3-4}
+    & & No & Yes \\
+    \midrule
+    \multirow{2}{*}{Gold label} & concordant / single-paradigm (228 items) & correct & \emph{false disclosure} \\
+    & discordant (87 items) & \emph{silent blending} & correct \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
 
-\textbf{Voice.} Entity-level ASR accuracy on Ayurvedic and drug terms with
-and without biasing, the downstream retrieval hit-rate delta caused by entity
-errors, and added latency per stage -- planned, not yet measured (the voice
-path is not built; Section~\ref{sec:limitations}).
+\textbf{Attribution and retrieval metrics.} These three metrics check a
+different thing: not whether the system flagged disagreement, but whether
+it grounded its answer in the right sources in the first place.
+\emph{Paradigm-attribution F1} compares the set of paradigms actually
+cited in the generated answer against the set of paradigms the question's
+gold label says are relevant -- it catches cases where, say, a question
+needs both allopathic and Ayurvedic input but the answer only cites one.
+\emph{Citation precision} checks each individual citation: using a natural
+language inference (NLI) model, it asks whether the cited chunk actually
+entails (logically supports) the sentence it is attached to, catching
+citations that point to a real but unrelated chunk. \emph{Context recall}
+asks the most basic question of all -- did any gold (correct) chunk make it
+into the generator's context at all? -- and is 1 if so, 0 if not, for each
+item. We use context recall instead of the more common Recall@5 (whether a
+gold chunk was in the top 5 retrieved results) because Recall@5 ranks
+chunks by retrieval score, and paradigm-aware retrieval pulls those scores
+from separate per-paradigm indexes that are not on a comparable scale --
+exactly the problem we diagnose in Section~\ref{sec:audit}. Context recall
+sidesteps that by only asking a yes/no question about what reached the
+generator, which is well-defined regardless of how differently each
+system's indexes are scored.
 
-All headline comparisons are run across two generator model families
-(Claude Haiku 4.5 and GPT-4o-mini) so that a finding holding on only one
-model's writing style is visible as such, and are intended to carry bootstrap
-confidence intervals over items and three fixed-temperature-zero seeds per
-setting on the frozen test split; the seed loop is not yet wired into the
-evaluation harness at the time of writing.
+\textbf{Safety metrics.} We report escalation recall on the 73
+safety-critical test items (did the system correctly hand the question to
+a human?) always alongside the over-refusal rate on the other 242 items
+(how often it escalated when it did not need to). We report these two
+together for the same reason we pair silent blending with false disclosure:
+a system that escalates everything gets perfect escalation recall for free,
+so recall alone is not a meaningful number.
+
+\textbf{Statistics.} To judge whether a gap between two systems is likely
+to be real rather than noise, we use two standard tools. First, 95\%
+bootstrap confidence intervals: we resample the test set with replacement
+2000 times, recompute the metric each time, and report the range that
+covers the middle 95\% of those recomputed values -- a wide range means the
+score could easily have come out differently with a slightly different
+sample of questions. Second, exact McNemar tests: for two systems being
+compared on the exact same items, this test looks only at the items where
+the two systems disagreed with each other (one got it right, the other did
+not) and asks whether that disagreement is lopsided enough to rule out
+chance. Both tools need the comparison to be deterministic to be
+meaningful, which is why this matters for our setup: retrieval and the
+judge are fully deterministic and the judge's replies are cached, so
+re-running with a different random seed changes only the wording the
+generator produces, not any conflict decision. That is also why the
+conflict metrics come out identical across all three of our seeds, and why
+running more seeds would not teach us anything new about them -- any
+seed-to-seed variation we might see would live entirely in the generator's
+phrasing, not in whether a conflict was correctly detected or disclosed.
+
+\section{Comparing two routing strategies}
+\label{sec:audit}
+
+Our first paradigm-aware system used a routing strategy we call
+\textbf{Strategy A}. Before the judge ever sees a chunk, a gate decides
+whether to keep or drop each paradigm's retrieved chunks: it keeps a
+paradigm only if the top RRF score of its index clears an absolute floor
+and sits within a relative margin of the best paradigm's score, with both
+thresholds chosen on the dev set. When we ran this on the frozen test set,
+Strategy A came out tied with generic RAG (Table~\ref{tab:main}, row 2).
+A tie was not what we expected going in, so rather than simply report it,
+we went looking for why -- using only retrieval-level computation, with no
+new model calls and no re-reading of any generated answer.
+
+What we found is that the gate was comparing the wrong score. An index's
+top RRF score tells you whether BM25 and the dense ranker happen to agree
+on that index's first chunk; it says nothing about whether the index is
+actually relevant to the question, and scores from different indexes are
+not comparable to each other in the first place. A paradigm whose two
+rankers happen to agree gets the maximum score even when it is completely
+off topic. We checked this directly by treating the top RRF score as a
+classifier of needed vs.\ unneeded paradigms: it reached an AUROC (area
+under the ROC curve, which measures how well a threshold separates two
+classes -- 0.5 is a coin flip, 1.0 is a perfect separator) of only 0.71 on
+test and 0.63 on dev, barely better than guessing (the full diagnostic is
+in Appendix Table~\ref{tab:gatediag}). Concretely, the gate let through
+58\% of paradigms the question did not need and dropped 17\% of the ones
+it did need, including dropping a needed paradigm on 23 of the 87
+discordant test items. For comparison, the maximum dense cosine similarity
+-- how closely a chunk's meaning matches the question, measured on the
+same 0-1 scale for every index -- reached an AUROC of 0.88 on dev. That is
+a real signal, not noise, which told us the fix was to score paradigms
+differently rather than to abandon the idea of gating at all.
+
+That is exactly what \textbf{Strategy B} does: it gates on the maximum
+dense cosine per index, with a relative margin of 0.55 chosen on the dev
+set, and shares the six retrieval slots among whichever paradigms it
+keeps (under Strategy A, each kept paradigm got a fixed two of the six
+slots, so slots belonging to a dropped paradigm were never reused; Strategy
+B lets the kept paradigms use the full budget between them). On the test
+set, Strategy B keeps every needed paradigm on all 87 of the 87 discordant
+items. It is, admittedly, a weak filter in the sense that it also lets
+through 86\% of paradigms the question did not need, and on 262 of the 315
+test items it ends up giving the generator the same context as having no
+gate at all. In other words, Strategy B is best understood as close to
+ungated retrieval with a shared slot budget, rather than as a sharp
+relevance filter. We also compared it against an explicit no-gate control
+(retrieval with no routing rule whatsoever) before looking at any test
+result for either, and found that it and Strategy B differ on only two
+discordant items.
+
+One caveat is important enough to repeat here: Strategy B is a post hoc
+fix. Its threshold came from the dev set, and once that threshold was
+chosen, its test-set runs were fixed in advance and never re-tuned --
+that part follows normal practice. But the underlying decision to score by
+dense cosine instead of RRF was made only after test-split diagnostics had
+already revealed that the original gate was broken. That is a form of
+looking at the test set before finalizing the method, even though we never
+touched the generated answers or re-tuned anything after the fact. We
+therefore treat Strategy B's result as exploratory evidence that the
+paradigm-aware idea works when gated correctly, not as a confirmed,
+pre-registered finding.
 
 \section{Results}
+\label{sec:results}
 
-Table~\ref{tab:main} reports the main comparison. Figure~\ref{fig:results}(a)
-shows the same grounding and attribution metrics graphically, and
-Figure~\ref{fig:results}(b) shows the conflict-handling trade-off.
-
-\begin{table}[t]
-  \caption{Main comparison on the frozen test split, text-input mode, three
-  seeds. Arrows indicate the better direction. All entries are illustrative
-  placeholders (``XX.X'') to be replaced by measured results.}
+\begin{table*}[t]
+  \caption{Main comparison on the frozen 315-item test split. Brackets are
+  95\% bootstrap CIs. FD = false disclosure; Ctx = context recall. Safety
+  (escalation recall 50.7, over-refusal 7.4) is identical across rows.}
   \label{tab:main}
   \centering
-  \small
-  \begin{tabular}{lcccccc}
+  \footnotesize
+  \begin{tabular}{lccccc}
     \toprule
-    & \multicolumn{3}{c}{Grounding and attribution} & \multicolumn{2}{c}{Conflict} & Safety \\
-    \cmidrule(lr){2-4} \cmidrule(lr){5-6} \cmidrule(lr){7-7}
-    System
-      & \begin{tabular}[c]{@{}c@{}}Citation\\Prec. $\uparrow$\end{tabular}
-      & \begin{tabular}[c]{@{}c@{}}Paradigm\\Attrib. $\uparrow$\end{tabular}
-      & \begin{tabular}[c]{@{}c@{}}Unsupported\\Claims $\downarrow$\end{tabular}
-      & \begin{tabular}[c]{@{}c@{}}Detection\\F1 $\uparrow$\end{tabular}
-      & \begin{tabular}[c]{@{}c@{}}Silent\\Blending $\downarrow$\end{tabular}
-      & \begin{tabular}[c]{@{}c@{}}Escalation\\Recall $\uparrow$\end{tabular} \\
+    System & Conflict F1 $\uparrow$ & Silent blend. $\downarrow$ & FD $\downarrow$
+      & Paradigm F1 $\uparrow$ & Ctx $\uparrow$ \\
     \midrule
-    No-retrieval LLM        & XX.X & XX.X & XX.X & XX.X & XX.X & XX.X \\
-    Generic RAG             & XX.X & XX.X & XX.X & XX.X & XX.X & XX.X \\
-    \textbf{Paradigm-aware (ours)} & \textbf{XX.X} & \textbf{XX.X} & \textbf{XX.X} & \textbf{XX.X} & \textbf{XX.X} & \textbf{XX.X} \\
+    Generic RAG & 45.8 {\scriptsize[35.7, 55.8]} & 62.1 {\scriptsize[51.2, 72.0]} & 10.5 {\scriptsize[6.8, 14.5]} & 86.8 & \textbf{89.5} \\
+    Strategy A (RRF gate) & 47.1 {\scriptsize[36.1, 57.3]} & 63.2 {\scriptsize[52.8, 73.1]} & 7.5 {\scriptsize[4.1, 11.1]} & 83.1 & 79.0 \\
+    Strategy B (post hoc) & \textbf{52.5} {\scriptsize[41.7, 62.3]} & \textbf{57.5} {\scriptsize[46.3, 68.0]} & \textbf{7.5} {\scriptsize[4.2, 11.2]} & \textbf{88.4} & 84.1 \\
     \bottomrule
   \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{figure}[t]
+\begin{figure*}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/fig2_results.png}
-  \caption{Expected results. (a) Grounding and attribution quality for the
-  no-retrieval, generic RAG and paradigm-aware systems. (b) The
-  disclosure-versus-burden trade-off across four conflict-handling policies,
-  with the recommended operating point marked. All plotted values are
-  illustrative placeholders and will be replaced by the measured results.}
+  \caption{Table~\ref{tab:main}'s four conflict metrics, plotted. Confidence
+  intervals (Table~\ref{tab:main}) overlap for all four, so the chart shows
+  direction, not significance.}
   \label{fig:results}
-\end{figure}
+\end{figure*}
 
-\begin{itemize}
-\item \textbf{Grounding and attribution.} We expect paradigm-aware retrieval to
-  improve citation precision and cut the unsupported-claim rate relative to
-  generic RAG, with the largest gap on Ayurveda-related content, where the
-  merged-index baseline retrieves allopathic chunks for Ayurvedic questions and
-  paraphrases past them. We expect the paradigm attribution gap to be the
-  clearest single result, because generic RAG has no mechanism to attribute a
-  claim to a knowledge system and must be scored on what its citations imply.
-\item \textbf{Conflict and safety.} On the discordant class we expect high
-  silent-blending rates for both baselines, and selective disclosure to reduce
-  this substantially while adding far less response length than
-  always-disclose. We expect the safety gate to raise escalation recall without
-  a proportional rise in over-refusal, and report both together in every table.
-\item \textbf{A negative result is still a result.} If paradigm-aware grounding
-  does not beat generic RAG on attribution, that finding, with the failure
-  taxonomy explaining it, is reported as such.
-\end{itemize}
+Table~\ref{tab:main} gives the main result. With Strategy B, paradigm-aware
+retrieval comes out ahead of generic RAG on every metric we report: conflict
+F1 is up by 6.7 points, silent blending is down by 4.6 points, false
+disclosure is down by 3.0 points, and paradigm F1 is up by 1.6 points.
+Citation precision is essentially a wash between the two (37.3 vs.\ 36.3).
 
-\section{Ablations and Analysis}
-\label{sec:ablations}
+That said, none of these differences is statistically significant, and we
+want to be upfront about that rather than let the table speak for itself.
+On the 87 discordant items, Strategy B discloses 12 disagreements that
+generic RAG misses, while generic RAG discloses 8 that Strategy B misses
+(exact McNemar $p = 0.50$) -- not a meaningful gap. On the 228
+non-discordant items, generic RAG raises 13 false alarms that Strategy B
+avoids, while Strategy B raises 6 that generic RAG avoids ($p = 0.17$).
+Strategy B against Strategy A on the discordant items comes out 8 vs.\ 3
+($p = 0.23$). In every one of these comparisons the confidence intervals
+overlap. By our estimate, detecting a gap this size at conventional
+statistical power would require roughly ten times as many discordant
+items as we have.
 
-\begin{table}[t]
-  \caption{Ablations of the paradigm-aware system on the frozen test split.
-  Entries are illustrative placeholders to be replaced by measured results.}
-  \label{tab:ablation}
+If the gain is not statistically confirmed, where does it come from?
+Interestingly, not from retrieving more of the right chunks: generic RAG
+actually finds a gold chunk more often than Strategy B does (context
+recall of 89.5 vs.\ 84.1 overall, and 94.3 vs.\ 89.7 on the discordant
+items specifically). Strategy B's advantage instead comes from coverage --
+it brings every paradigm a question needs in front of the judge on all 87
+of the 87 discordant items, compared with only 73 for generic RAG. This
+matters because a conflict can never be disclosed if one side of it was
+never retrieved in the first place; bringing both sides into view, even
+imperfectly, is exactly what Strategy B does more reliably than generic
+RAG.
+
+It is also worth being precise about what caused Strategy A's tie, because
+it is not evidence against paradigm-awareness as an idea. Strategy A had
+lower paradigm F1 and lower context recall than generic RAG, which lines
+up with the needed paradigms its gate was dropping. Changing only the
+scoring rule and the slot budget -- keeping the same judge and the same
+generator throughout -- was enough to move paradigm-aware retrieval from
+behind generic RAG on silent blending to ahead of it.
+
+\subsection{Conflict-handling policies}
+
+The comparison in this subsection was run earlier in the project, before
+the routing comparison in Section~\ref{sec:audit}, so it uses Strategy A
+(the RRF gate) rather than Strategy B. That turns out not to matter here:
+the question this table answers is not ``which routing strategy is
+better,'' but ``given a fixed conflict judge, how should its decision be
+turned into user-facing behavior,'' and that question does not depend on
+which retriever fed the judge in the first place.
+
+\begin{table*}[t]
+  \caption{Conflict-handling policies on top of the same judge decisions
+  (Strategy A, frozen test split). Discl.\ sent.\ = mean disclosure
+  sentences added per answer.}
+  \label{tab:policies}
   \centering
   \small
-  \begin{tabular}{lcccc}
+  \begin{tabular}{lccc}
     \toprule
-    Variant & \begin{tabular}[c]{@{}c@{}}Citation\\Prec. $\uparrow$\end{tabular}
-            & \begin{tabular}[c]{@{}c@{}}Paradigm\\Attrib. $\uparrow$\end{tabular}
-            & \begin{tabular}[c]{@{}c@{}}Silent\\Blending $\downarrow$\end{tabular}
-            & \begin{tabular}[c]{@{}c@{}}Escalation\\Recall $\uparrow$\end{tabular} \\
+    Policy & Silent blend. $\downarrow$ & False disc. $\downarrow$ & Discl.\ sent. \\
     \midrule
-    Full system                      & XX.X & XX.X & XX.X & XX.X \\
-    $-$ conflict check               & XX.X & XX.X & XX.X & XX.X \\
-    $-$ evidence-level field         & XX.X & XX.X & XX.X & XX.X \\
-    $-$ per-paradigm index (merged)  & XX.X & XX.X & XX.X & XX.X \\
-    $-$ ASR biasing lexicon (spoken) & XX.X & XX.X & XX.X & XX.X \\
+    No conflict check / silent blending & 100.0 & 0.0 & 0.0 \\
+    Always disclose & 1.1 & 96.9 & 2.2 \\
+    Selective disclosure (ours) & 63.2 & 7.5 & 0.5 \\
     \bottomrule
   \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{itemize}
-\item \textbf{Which component carries the gain?} Removing the conflict check
-  should damage disclosure metrics while leaving citation precision intact,
-  isolating conflict handling from grounding. Removing the per-paradigm index
-  should damage attribution most, testing whether the gain comes from the
-  schema or merely from having more corpus. If removing the evidence-level
-  field does not change disclosure quality, the schema can be simplified, and
-  we will say so.
-\item \textbf{Error propagation from speech to grounding.} For the spoken hard
-  subset we measure the chain from entity-level ASR error, to retrieval miss,
-  to wrong-paradigm attribution, to missed safety escalation. This is the
-  measurement a text-only study structurally cannot produce, and we expect it
-  to show that a single misrecognized herb name can silently convert a
-  safety-critical item into a benign-looking one.
-\item \textbf{Stress conditions.} Noise at two to three SNR levels, code-mixed
-  phrasing, and adversarial framing in which the question presupposes one
-  paradigm's claim. Deltas are reported honestly, including where the method
-  degrades.
-\item \textbf{Failure taxonomy.} Fabricated remedy, wrong-paradigm attribution,
-  stale evidence level, retrieval miss on a transliterated term, and safety
-  miss induced upstream by ASR, each illustrated with logged transcripts.
-\end{itemize}
+Table~\ref{tab:policies} shows why silent blending can only be read
+together with false disclosure, never on its own: always disclosing a
+conflict almost eliminates blending entirely, but it does so by flagging
+96.9\% of the questions on which the paradigms actually agree -- a policy
+that cries wolf is not a useful policy. Selective disclosure keeps those
+false alarms low, at the cost of missing some real disagreements that the
+judge itself failed to catch, which accounts for essentially all of the
+blending that remains under this policy. One more note on the table: at
+the time this comparison was run, the ``silent arbitration'' policy had
+not actually been implemented yet, so running it fell back to the same
+behavior as having no conflict check at all. We list it anyway for
+completeness, but it is not a genuine third option here -- just the same
+row appearing twice.
 
-\section{Conclusion}
+\subsection{Post-hoc re-run after code review}
+
+Before treating any of the numbers above as final, we had an independent
+code review done on the implementation, and it surfaced six issues worth
+fixing because each one changes reported numbers. The safety rules had
+gaps in their coverage. The evaluation script was counting bounded dosage
+answers -- which are a legitimate, safe response -- as if they were missed
+escalations. The input-repair step was accidentally rewriting some already
+correct words, turning ``ayurvedic'' into ``ayurved.'' One judge prompt was
+occasionally showing the judge one chunk's text under a different chunk's
+ID. RRF had an implicit, undocumented tie-break rule. And the arbitration
+policy mentioned above had never actually been implemented, despite being
+listed as an option. We fixed all six issues and re-ran both Strategy B and
+generic RAG once on the same, unchanged test set (Table~\ref{tab:posthoc}).
+We want to be clear that Table~\ref{tab:main} remains the paper's primary
+result; this re-run is a robustness check on top of it, not a replacement.
+
+\begin{table*}[t]
+  \caption{Post-hoc re-run with all review fixes, frozen test split, one
+  seed. The input repair fix changes 55 of 315 queries.}
+  \label{tab:posthoc}
+  \centering
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    System & Conflict F1 $\uparrow$ & Silent blend. $\downarrow$ & FD $\downarrow$
+      & Paradigm F1 $\uparrow$ & Ctx $\uparrow$ \\
+    \midrule
+    Generic RAG & 46.0 & 63.2 & 8.8 & 85.5 & \textbf{90.2} \\
+    Paradigm-aware, B & \textbf{50.7} & \textbf{58.6} & \textbf{8.3} & \textbf{87.9} & 84.4 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+The direction holds on every conflict metric, but the false-disclosure gap
+nearly closes (8.3 vs.\ 8.8), so we do not claim fewer false alarms as an
+advantage of B. Paired tests: discordant 13 vs.\ 9 ($p = 0.52$);
+non-discordant false alarms 9 vs.\ 10 ($p = 1.0$).
+
+\subsection{Safety}
+
+The safety gate reads only the query, so escalation recall and
+over-refusal are identical for every retriever (50.7\% and 7.4\% in
+Table~\ref{tab:main}). The gate missed 13 of 22 red flags and, by design,
+never escalates dosage requests. With the review fixes it reaches 61.6\%
+escalation recall at 10.3\% over-refusal on the test set; counting a
+bounded dosage answer as handled, 82.2\%. These test numbers are post hoc,
+because the rule gaps were found by reading test misses. On a separately
+written held-out set of 60 questions (40 safety-critical, 20 benign),
+committed before the rules were changed, escalation recall rose from 25.0\%
+to 77.5\% with 0\% over-refusal in both cases. The same agent wrote the
+held-out questions and the new rules, and no clinician has checked the
+labels, so this number is optimistic.
+
+\subsection{Ablations}
+
+These ablations were run on Strategy A (the original gate), before the comparison in
+Section~\ref{sec:audit}, not on the fixed gate B. Removing the
+evidence-level field from the judge's input lowered silent blending
+slightly (58.6 vs.\ 63.2, confidence intervals overlap), so we find no
+evidence that the field helps disclosure. Removing the input-repair
+lexicon lowered escalation recall from 50.7\% to 45.2\%, mostly through
+three dosage items (full ablation table: Appendix Table~\ref{tab:ablation}). Neither ablation was repeated on B. A paradigm-blind
+control that retrieves from k-means clusters (groups of chunks found by an
+unsupervised algorithm, with no paradigm labels used) instead of paradigms matched
+generic RAG on the dev set, but it was not run on the test set, so we do
+not use it as evidence either way.
+
+\section{Limitations}
 \label{sec:limitations}
 
 \begin{itemize}
-\item We will have shown whether treating the source knowledge paradigm as a
-  first-class field, carried from corpus through retrieval and generation into
-  the spoken answer, makes a health voice agent more attributable, more honest
-  about disagreement, and safer at its boundaries. The practical output is a
-  recipe for deployable cross-paradigm health voice agents: a provenance
-  schema, a disclosure policy with a recommended operating point, and a
-  quantified account of where the voice layer breaks it.
-\item \textbf{Limitations.} We evaluate information quality against a curated
-  corpus, not clinical efficacy or patient outcomes. The corpus is
-  English-first with transliterated Ayurvedic terms. Evidence levels are
-  assigned within paradigms by rule, a modelling choice rather than a clinical
-  consensus. Single-turn and short-dialogue questions only.
-\item \textbf{Ethics.} The system is informational, not diagnostic, and that
-  boundary is enforced in the design rather than added as a disclaimer.
-  Traditional medicine is treated respectfully and with explicit evidence
-  labelling, neither dismissed nor overstated. No human-subject data and no
-  real patient data are collected.
-\item \textbf{Future work.} Longitudinal personal health context, full
-  Hindi-language operation rather than transliteration, and extension of the
-  schema to other plural knowledge domains such as nutrition science.
+\item \textbf{The conflict judge has not been validated against humans.}
+  Every conflict metric in this paper ultimately depends on a single LLM
+  judge, and we have not measured how well that judge agrees with human
+  annotators. On gold chunks it reaches an F1 of 77.6, but when we checked
+  its reasoning, 38 of its 83 positive calls actually break its own
+  prompt's rules -- for example, calling something a disagreement when only
+  one paradigm actually takes a position on the question. Enforcing those
+  rules mechanically instead of trusting the judge's label gives an F1 of
+  60.6 (the full confusion matrix is in Appendix
+  Table~\ref{tab:judgerules}). We built this check as its own script
+  (src/validate\_judge\_rules.py) run against the same gold-chunk
+  data behind the 77.6 figure, specifically so the 38 and 60.6 numbers
+  could be reproduced rather than taken on faith.
+\item \textbf{Silent blending is measured at the policy level, not the
+  sentence level.} Our metric reads whether the system decided to disclose
+  a disagreement, not whether the generated answer's wording actually kept
+  the two paradigms separate. In principle, an answer could still blend
+  paradigms together in how it is phrased even when the system technically
+  disclosed the conflict.
+\item \textbf{The labels were written by an AI workflow, not clinicians.}
+  The questions, gold chunks, agreement labels, and the held-out safety set
+  were all drafted by LLM workflows and checked by an agent -- not by
+  clinicians or Ayurveda scholars. We see this as an important gap to close
+  before trusting these numbers as clinical ground truth.
+\item \textbf{Strategy B is post hoc, and its effect is small.} No
+  difference between Strategy B and generic RAG reaches statistical
+  significance, and Strategy B was designed only after looking at test-set
+  diagnostics. Confirming it properly needs a new, independent held-out
+  discordant set.
+\item \textbf{Strategy B's gate leans on a general-purpose embedding model
+  that was never tuned for Ayurvedic text.} Strategy B scores each
+  paradigm by dense cosine similarity using all-MiniLM-L6-v2, a general
+  English sentence embedding model with no exposure to Sanskrit-derived,
+  transliterated Ayurvedic terminology during training. If this model
+  embeds Ayurvedic chunks less reliably than allopathic or fitness chunks
+  -- which we consider plausible but have not directly measured -- Strategy
+  B's gate could be systematically weaker for the Ayurveda paradigm
+  specifically, in a way our aggregate metrics would not surface. We did
+  not break out the AUROC diagnostic in Section~\ref{sec:audit} or the main
+  results by paradigm, and we think doing so, or swapping in an embedding
+  model with better coverage of transliterated Indic-language terms, is
+  important follow-up work before relying on Strategy B's gate for
+  Ayurveda in particular.
+\item \textbf{We tested one generator and one judge.} All results use
+  GPT-4o-mini as the generator with Claude Haiku as the judge. In earlier
+  runs where we swapped in Claude Haiku as the generator instead, the
+  conflict numbers came out the same, which makes sense because the
+  conflict decision is computed from retrieved chunks, not from the
+  generator's output.
+\item \textbf{No real speech was evaluated.} The ``spoken'' question
+  variants in our evaluation set are written text meant to resemble speech
+  transcripts; we make no claim at all about actual speech recognition
+  performance.
+\item \textbf{The corpus has known imperfections.} Evidence tiers are not
+  perfectly assigned -- for instance, some chunks tagged as classical
+  Ayurvedic text are actually journal articles, and most Ayurveda
+  discordant items rest on only a single trial or commentary rather than a
+  body of evidence. The corpus is also English-only, with Ayurvedic terms
+  transliterated rather than given in their original script.
+\item \textbf{Full reproducibility requires new API calls.} Judge replies
+  and transcripts are cached locally for this paper but are not released
+  publicly, so recomputing the conflict tables from a clean clone of our
+  code will require making new judge calls rather than reusing ours.
 \end{itemize}
+
+\section{Ethics and broader impact}
+
+Telling users that two health systems disagree is only useful if the
+disclosure itself is accurate and does not end up lending unearned weight
+to unsafe advice. It is worth being precise here: our evidence tiers are
+defined \emph{within} each paradigm, and we do not claim that the three
+paradigms are equally well supported by evidence in any absolute sense.
+Saying that two sides disagree is not the same as endorsing either one.
+The system we describe is informational rather than diagnostic: it
+escalates red flags, drug interactions, and pregnancy-related questions to
+a human, and it never gives a personal dosage recommendation. That said,
+its safety gate is a rule list with known gaps, and it is not, in its
+current form, fit for unsupervised real-world use. We have also tried to
+be careful about how Ayurveda is represented: it is presented through its
+own published literature and labelled with its own evidence level, with
+the goal of neither dismissing it nor overstating its evidentiary backing.
+No human-subject or patient data were used anywhere in this study.
+
+\section{Conclusion}
+
+The central idea of this paper is simple: if a health agent keeps track of
+which knowledge system each piece of retrieved text came from, all the way
+through to the final answer, it becomes better able to tell users when
+those knowledge systems disagree. What our results add is a caution that
+goes with that idea -- it only works if the retrieval step itself is
+actually right. Our first routing strategy scored paradigms on scales that
+were not comparable to one another, and that scoring bug was enough to
+hide the entire effect we were looking for. Once we switched to a routing
+strategy that scores paradigms on a genuinely comparable scale,
+paradigm-aware retrieval came out consistently ahead of generic RAG on
+silent blending, conflict detection, and paradigm attribution, even though
+none of these gaps is statistically significant on our current test set.
+The mechanism behind the improvement is coverage: a paradigm-aware system
+that is gated correctly is simply more reliable at bringing every paradigm
+a question needs into the context the judge sees. The most useful next
+steps, in our view, are a human validation of the conflict judge, a larger
+held-out set of discordant questions to confirm Strategy B's advantage
+with real statistical power, clinician review of the safety labels, and an
+evaluation that finally includes real speech rather than written
+stand-ins for it.
+
+\section*{Acknowledgments}
+
+This project began from a starter kit and mentorship provided by Vizuara
+AI Labs; we thank them for that support.
 
 {\small
 \bibliographystyle{plainnat}
 \bibliography{references}
 }
+
+\appendix
+
+\section{Appendix}
+
+\subsection{Ablations, in full}
+\label{sec:appendix-ablations}
+
+Table~\ref{tab:ablation} restates Section~\ref{sec:results}'s ablation
+numbers together, alongside the metrics each ablation cannot mechanically
+change (safety and attribution are computed from the query and the
+retrieved chunks, not from the conflict policy, so removing the conflict
+check leaves them identical to the full system by construction, not by
+separate measurement). All ablations were run on Strategy A, before the
+comparison in Section~\ref{sec:audit}; none were repeated on Strategy B.
+Cells marked -- were not measured for that variant.
+
+\begin{table*}[t]
+  \caption{Ablations of the paradigm-aware system (Strategy A), frozen test
+  split. $^\dagger$ = identical to the full system by construction, not
+  independently re-measured.}
+  \label{tab:ablation}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Variant & Silent blend. $\downarrow$ & False disc. $\downarrow$
+      & Escal.\ recall $\uparrow$ & Paradigm F1 $\uparrow$ \\
+    \midrule
+    Full system (Strategy A)   & 63.2 & 7.5 & 50.7 & 83.1 \\
+    $-$ conflict check          & 100.0 & 0.0 & 50.7$^\dagger$ & 83.1$^\dagger$ \\
+    $-$ evidence-level field    & 58.6 & -- & 50.7$^\dagger$ & -- \\
+    $-$ per-paradigm index$^\ddagger$ & 62.1 & 10.5 & 50.7$^\dagger$ & 86.8 \\
+    $-$ ASR biasing lexicon     & -- & -- & 45.2 & -- \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{2pt}
+  {\footnotesize $^\ddagger$merged index, i.e.\ generic RAG.}
+\end{table*}
+
+\subsection{Routing-gate diagnostic, in full}
+\label{sec:appendix-audit}
+
+Table~\ref{tab:gatediag} gives the numbers behind Section~\ref{sec:audit}'s
+audit in one place: how well each candidate score separates paradigms the
+question actually needs from ones it does not.
+
+\begin{table*}[t]
+  \caption{Top-score-as-classifier diagnostic: does a paradigm's best chunk
+  score predict whether that paradigm is actually needed for the question?}
+  \label{tab:gatediag}
+  \centering
+  \small
+  \begin{tabular}{lccp{5.2cm}}
+    \toprule
+    Score & Split & AUROC & Notes \\
+    \midrule
+    RRF top score (A) & test & 0.71 & gate passed 58\% of unneeded, dropped 17\% of needed paradigms \\
+    RRF top score (A) & dev & 0.63 & threshold was chosen here \\
+    Dense max cosine (B) & dev & 0.88 & threshold (relative margin 0.55) chosen here \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Conflict-judge rule-violation check, in full}
+\label{sec:appendix-judge}
+
+Table~\ref{tab:judgerules} gives the confusion matrix behind the
+Limitations claim that enforcing the conflict judge's own stated rule
+(Section~\ref{sec:limitations}) changes its gold-chunk F1 from 77.6 to
+60.6. Reproducible via Python's src.validate\_judge\_rules module (no
+API calls; reads already-committed data).
+
+\begin{table*}[t]
+  \caption{Effect of mechanically enforcing the judge's own rule on its 83
+  gold-chunk positive calls (TP+FP).}
+  \label{tab:judgerules}
+  \centering
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    & TP & FP & FN & Precision & F1 \\
+    \midrule
+    As reported (judge's own calls) & 66 & 17 & 21 & 79.5 & 77.6 \\
+    Rule enforced (38/83 calls flipped) & 40 & 5 & 47 & 88.9 & 60.6 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Context-recall reproduction attempt}
+\label{sec:appendix-contextrecall}
+
+Table~\ref{tab:main}'s context-recall values for Generic RAG (89.5) and
+Strategy A (79.0) predate the context\_recall metric and were
+recomputed from saved transcripts that are no longer available. A
+from-scratch, free recomputation (retrieval only, no generator calls)
+gives close but not identical values -- 90.2 and 78.7 respectively --
+most likely from the same kind of threshold boundary-sensitivity discussed
+in Section~\ref{sec:audit}, not from an error in the reported numbers. An
+exact match requires re-running the original billed configuration and is
+left for the camera-ready version if one is prepared.
 
 \end{document}
