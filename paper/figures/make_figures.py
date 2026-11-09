@@ -60,139 +60,156 @@ def arrow(ax, x1, y1, x2, y2, style="-|>", color=LINE, lw=1.1, ls="-", rad=0.0, 
         connectionstyle=f"arc3,rad={rad}", shrinkA=0, shrinkB=0))
 
 
+def _route(ax, pts, color=LINE, lw=1.5, arrow=True, z=5):
+    """Draw an orthogonal polyline through pts, with an arrowhead on the
+    final segment. pts is a list of (x, y) corner points."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    ax.plot(xs, ys, color=color, linewidth=lw, solid_capstyle="round",
+            solid_joinstyle="round", zorder=z)
+    if arrow:
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                    arrowprops=dict(arrowstyle="-|>", color=color, lw=lw,
+                                    mutation_scale=13, shrinkA=0, shrinkB=0),
+                    zorder=z + 1)
+
+
+def _hvh(x1, y1, x2, y2, xmid):
+    """Horizontal -> vertical -> horizontal elbow route."""
+    return [(x1, y1), (xmid, y1), (xmid, y2), (x2, y2)]
+
+
+def _card(ax, x, y, w, h, title, sub=None, fc="white", ec=LINE, lw=1.5,
+          title_color=INK, title_size=10.5, sub_size=8.0, radius=1.4):
+    """A single rounded box with a bold title and optional grey subtitle,
+    both vertically centred as a unit."""
+    ax.add_patch(FancyBboxPatch(
+        (x, y), w, h, boxstyle=f"round,pad=0,rounding_size={radius}",
+        facecolor=fc, edgecolor=ec, linewidth=lw, zorder=4))
+    cx, cy = x + w / 2, y + h / 2
+    if sub:
+        ax.text(cx, cy + h * 0.17, title, ha="center", va="center",
+                fontsize=title_size, fontweight="bold", color=title_color,
+                zorder=6, linespacing=1.25)
+        ax.text(cx, cy - h * 0.23, sub, ha="center", va="center",
+                fontsize=sub_size, color=LINE, zorder=6, linespacing=1.35)
+    else:
+        ax.text(cx, cy, title, ha="center", va="center", fontsize=title_size,
+                fontweight="bold", color=title_color, zorder=6,
+                linespacing=1.25)
+
+
 def make_fig1(path: str) -> None:
-    """Minimal, single-row pipeline diagram. Deliberately drops secondary
-    annotations (baselines legend, logging strip, safety-tradeoff scale)
-    from the figure itself -- they are better explained in the caption
-    and body text than crammed into the image, and a sparser figure reads
-    as more deliberate / less cluttered."""
-    fig, ax = plt.subplots(figsize=(16.5, 5.4))
-    TITLE = 10.0
-    BODY = 7.6
-    h = 15.0
-    row = 12.0
-    y0 = row - h / 2
-    gap = 7.0
+    """Pipeline architecture figure: single left-to-right spine, orthogonal
+    connectors, one tinted panel for the three per-paradigm indexes.
 
-    cursor = 0.0
+    Box widths are set from the widest string each box has to hold, so
+    nothing overflows; positions are chained left to right from a cursor
+    rather than hand-placed.
+    """
+    fig, ax = plt.subplots(figsize=(17.0, 6.4))
 
-    def stage(title, sub, w):
-        nonlocal cursor
-        x = cursor
-        box(ax, x, y0, w, h, title, [sub], fc="white",
-            title_size=TITLE, body_size=BODY)
-        cursor = x + w
-        return x, w
+    MID = 0.0           # vertical centreline of the main spine
+    H = 18.0            # height of the main spine boxes
+    y0 = MID - H / 2
+    GAP = 11.0
 
-    # ---- 1: query --------------------------------------------------
-    x1, w1 = stage("Spoken\nQuery", "written or spoken-style", 18)
-    cursor += gap
+    # ---------------- main spine, left to right ----------------
+    x = 0.0
+    _card(ax, x, y0, 40, H, "Spoken Query", "written or spoken-style")
+    q_end = x + 40
 
-    # ---- 2: ASR + repair --------------------------------------------
-    x2, w2 = stage("ASR +\nLexicon Repair", "Ayurvedic-term biasing", 24)
-    cursor += gap
+    x = q_end + GAP
+    _card(ax, x, y0, 38, H, "ASR + Lexicon\nRepair", "Ayurvedic-term biasing")
+    asr_end = x + 38
 
-    # ---- 3: router ----------------------------------------------------
-    x3, w3 = stage("Paradigm\nRouter", "claim-type tagging", 20)
-    cursor += gap
+    x = asr_end + GAP
+    _card(ax, x, y0, 32, H, "Paradigm Router", "claim-type tagging")
+    rt_end = x + 32
 
-    # ---- 4: three paradigm indexes (compact cluster) -------------------
-    lx = cursor
-    lwid = 26
-    cluster_top, cluster_bot = 29.0, -5.0
+    # ---------------- per-paradigm retrieval panel ----------------
+    gx, gw = rt_end + GAP + 4.5, 32
+    g_top, g_bot = 36.0, -36.0
     ax.add_patch(FancyBboxPatch(
-        (lx - 2.2, cluster_bot - 2.2), lwid + 4.4, cluster_top - cluster_bot + 4.4,
-        boxstyle="round,pad=0.4,rounding_size=1.6",
-        facecolor="none", edgecolor=GREY, linewidth=0.9,
-        linestyle=(0, (4, 3)), zorder=1))
-    ax.text(lx + lwid / 2, cluster_top + 2.6, "Per-paradigm retrieval",
-            ha="center", fontsize=8.8, fontweight="bold", color=INK, zorder=4)
+        (gx - 4.5, g_bot), gw + 9, g_top - g_bot,
+        boxstyle="round,pad=0,rounding_size=1.6",
+        facecolor="#FDFBF2", edgecolor=GREY, linewidth=1.2,
+        linestyle=(0, (5, 4)), zorder=1))
+    ax.text(gx + gw / 2, g_top + 3.6, "Per-paradigm retrieval", ha="center",
+            fontsize=12.0, fontweight="bold", color=INK, zorder=6)
 
-    lane_h = 9.6
-    lanes = [
-        (cluster_top - lane_h, ALLO, "Allopathic"),
-        (row - lane_h / 2, AYUR, "Ayurveda"),
-        (cluster_bot, FIT, "Fitness"),
+    ph = 16.0
+    paradigms = [
+        (19.0, ALLO, "#E8F0FB", "Allopathic"),
+        (MID - ph / 2, AYUR, "#FDEDE0", "Ayurveda"),
+        (-35.0, FIT, "#E7F4EA", "Fitness"),
     ]
-    for ly, color, name in lanes:
-        ax.add_patch(FancyBboxPatch(
-            (lx, ly), lwid, lane_h, boxstyle="round,pad=0.3,rounding_size=1.0",
-            facecolor=color, alpha=0.14, linewidth=0, zorder=2))
-        ax.add_patch(FancyBboxPatch(
-            (lx, ly), lwid, lane_h, boxstyle="round,pad=0.3,rounding_size=1.0",
-            facecolor="none", edgecolor=color, linewidth=1.4, zorder=3))
-        ax.text(lx + lwid / 2, ly + lane_h / 2, name, ha="center", va="center",
-                fontsize=9.2, fontweight="bold", color=color, zorder=4)
+    for py, color, fill, name in paradigms:
+        _card(ax, gx, py, gw, ph, name, fc=fill, ec=color, lw=1.6,
+              title_color=color, title_size=12.0)
 
-    ax.text(lx + lwid / 2, cluster_bot - 4.6,
-            "each chunk tagged: paradigm, source,\nevidence level, claim type",
-            ha="center", va="top", fontsize=7.0, color=GREY, style="italic",
-            zorder=4, linespacing=1.5)
-    cursor = lx + lwid + gap + 2.0
+    ax.text(gx + gw / 2, g_bot - 4.4,
+            "each chunk tagged:\nparadigm, source, evidence\nlevel, claim type",
+            ha="center", va="top", fontsize=9.2, color=INK, style="italic",
+            zorder=6, linespacing=1.55)
+    g_end = gx + gw
 
-    # ---- 5: grounded generation -----------------------------------------
-    gx, gw = stage("Grounded\nGeneration", "per-claim citations", 22)
-    cursor += gap
+    # ---------------- generation + conflict ----------------
+    ggx, ggw = g_end + GAP + 7.0, 30
+    _card(ax, ggx, y0, ggw, H, "Grounded\nGeneration", "per-claim citations")
 
-    # ---- 6: conflict check ----------------------------------------------
-    cx, cw = stage("Conflict\nCheck", "LLM judge, per paradigm", 20)
-    cursor += gap
+    ccx, ccw = ggx + ggw + GAP, 34
+    _card(ax, ccx, y0, ccw, H, "Conflict Check", "LLM judge,\nper paradigm")
 
-    # ---- 7: disclosure branch (two compact outcomes) ---------------------
-    bx = cursor
-    bw = 22
-    bh = 9.6
-    top_b = row + 1.2
-    bot_b = row - 1.2 - bh
-    ax.add_patch(FancyBboxPatch(
-        (bx, top_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor=FIT, alpha=0.14, linewidth=0, zorder=2))
-    ax.add_patch(FancyBboxPatch(
-        (bx, top_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor="none", edgecolor=FIT, linewidth=1.3, zorder=3))
-    ax.text(bx + bw / 2, top_b + bh / 2, "Synthesis", ha="center", va="center",
-            fontsize=8.6, fontweight="bold", color=FIT, zorder=4)
+    # ---------------- disclosure branch ----------------
+    bx, bw, bh = ccx + ccw + 20.0, 30, 16.0
+    syn_y, dis_y = 16.0, -32.0
+    _card(ax, bx, syn_y, bw, bh, "Synthesis", fc="#E7F4EA", ec=FIT, lw=1.6,
+          title_color=FIT, title_size=12.0)
+    _card(ax, bx, dis_y, bw, bh, "Disclosure", fc="#FDEDE0", ec=AYUR, lw=1.6,
+          title_color=AYUR, title_size=12.0)
 
-    ax.add_patch(FancyBboxPatch(
-        (bx, bot_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor=AYUR, alpha=0.14, linewidth=0, zorder=2))
-    ax.add_patch(FancyBboxPatch(
-        (bx, bot_b), bw, bh, boxstyle="round,pad=0.3,rounding_size=1.0",
-        facecolor="none", edgecolor=AYUR, linewidth=1.3, zorder=3))
-    ax.text(bx + bw / 2, bot_b + bh / 2, "Disclosure", ha="center", va="center",
-            fontsize=8.6, fontweight="bold", color=AYUR, zorder=4)
-    cursor = bx + bw + gap
+    # ---------------- safety gate ----------------
+    sgx, sgw = bx + bw + 20.0, 30
+    _card(ax, sgx, y0, sgw, H, "Safety Gate", "escalate /\nbounded answer",
+          fc="#FDECEC", ec=RED, lw=1.7, title_color="#C0392B")
 
-    # ---- 8: safety gate ---------------------------------------------------
-    sx = cursor
-    sw = 20
-    box(ax, sx, y0, sw, h, "Safety Gate", ["escalate / bounded answer"],
-        fc="#FCECEC", ec=RED, title_size=TITLE, body_size=BODY, lw=1.3,
-        title_color="#9B3B3F")
-    cursor = sx + sw
-
-    ax.set_xlim(-2, cursor + 2)
-    ax.set_ylim(-16, 36)
+    ax.set_xlim(-5, sgx + sgw + 5)
+    ax.set_ylim(g_bot - 21, g_top + 10)
     ax.axis("off")
 
-    # ============ arrows, main spine ======================================
-    arrow(ax, x1 + w1 + 0.6, row, x2 - 0.6, row)
-    arrow(ax, x2 + w2 + 0.6, row, x3 - 0.6, row)
-    arrow(ax, x3 + w3 + 0.6, row, lx - 0.6, row)
-    arrow(ax, lx + lwid + 0.6, lanes[0][0] + lane_h / 2, gx - 0.6, row + 3.0, rad=0.12)
-    arrow(ax, lx + lwid + 0.6, row, gx - 0.6, row)
-    arrow(ax, lx + lwid + 0.6, lanes[2][0] + lane_h / 2, gx - 0.6, row - 3.0, rad=-0.12)
-    arrow(ax, gx + gw + 0.6, row, cx - 0.6, row)
-    arrow(ax, cx + cw + 0.6, top_b + bh / 2, bx - 0.6, top_b + bh / 2, rad=-0.05)
-    arrow(ax, cx + cw + 0.6, bot_b + bh / 2, bx - 0.6, bot_b + bh / 2, rad=0.05)
-    ax.text(cx + cw + 1.0, top_b + bh + 1.8, "agree", fontsize=6.8, color=LINE,
-            style="italic", ha="left")
-    ax.text(cx + cw + 1.0, bot_b - 1.6, "disagree", fontsize=6.8, color=LINE,
-            style="italic", ha="left")
-    arrow(ax, bx + bw + 0.6, top_b + bh / 2, sx - 0.6, row + 2.6, rad=-0.10)
-    arrow(ax, bx + bw + 0.6, bot_b + bh / 2, sx - 0.6, row - 2.6, rad=0.10)
+    # ---------------- orthogonal routing ----------------
+    _route(ax, [(q_end, MID), (q_end + GAP, MID)])
+    _route(ax, [(asr_end, MID), (asr_end + GAP, MID)])
+    _route(ax, [(rt_end, MID), (gx, MID)])
 
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    # three paradigms converge into grounded generation
+    conv_x = g_end + 7.5
+    for py, _, _, _ in paradigms:
+        pcy = py + ph / 2
+        if abs(pcy - MID) < 0.1:
+            _route(ax, [(g_end, pcy), (ggx, MID)])
+        else:
+            _route(ax, _hvh(g_end, pcy, ggx, MID, conv_x))
+
+    _route(ax, [(ggx + ggw, MID), (ccx, MID)])
+
+    # conflict check branches up to synthesis, down to disclosure
+    split_x = ccx + ccw + 10.0
+    _route(ax, _hvh(ccx + ccw, MID, bx, syn_y + bh / 2, split_x))
+    _route(ax, _hvh(ccx + ccw, MID, bx, dis_y + bh / 2, split_x))
+    ax.text(split_x - 2.0, syn_y + bh / 2 + 3.2, "agree", ha="right",
+            va="bottom", fontsize=9.4, color=INK, style="italic", zorder=6)
+    ax.text(split_x - 2.0, dis_y + bh / 2 - 3.2, "disagree", ha="right",
+            va="top", fontsize=9.4, color=INK, style="italic", zorder=6)
+
+    # both branches converge into the safety gate
+    merge_x = bx + bw + 10.0
+    _route(ax, _hvh(bx + bw, syn_y + bh / 2, sgx, MID + 3.2, merge_x))
+    _route(ax, _hvh(bx + bw, dis_y + bh / 2, sgx, MID - 3.2, merge_x))
+
+    fig.savefig(path, bbox_inches="tight", facecolor="white", dpi=400)
     plt.close(fig)
     print(f"wrote {path}")
 
