@@ -9,6 +9,11 @@
 \frenchspacing
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{ulem}
+\normalem
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,backgrounds,calc,arrows}
 \renewcommand{\arraystretch}{1.15}
 \pdfinfo{
 /TemplateVersion (2027.2)
@@ -20,12 +25,15 @@ Allopathic, Ayurvedic and Fitness Knowledge}
 
 \author{
     Harshul Jain\textsuperscript{\rm 1},
-    Parv Khatri\textsuperscript{\rm 1},
-    Tanya Sah\textsuperscript{\rm 1}
+    Parv Khatri\textsuperscript{\rm 2},
+    Tanya Sah\textsuperscript{\rm 3},
+    Vizuara AI Labs\textsuperscript{\rm 4}
 }
 \affiliations{
-    \textsuperscript{\rm 1}Independent Researcher\\
-    harshuljain1393@gmail.com, khatriparv@gmail.com, tanyasah20@gmail.com
+    \textsuperscript{\rm 1}Independent Researcher --- harshuljain1393@gmail.com\\
+    \textsuperscript{\rm 2}Independent Researcher --- khatriparv@gmail.com\\
+    \textsuperscript{\rm 3}Independent Researcher --- tanyasah20@gmail.com\\
+    \textsuperscript{\rm 4}Vizuara AI Labs
 }
 
 \setcounter{secnumdepth}{2}
@@ -275,7 +283,7 @@ used.
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.97\linewidth]{figures/fig1_method.png}
+  \resizebox{\linewidth}{!}{\input{figures/fig1_architecture}}
   \caption{Target architecture. The voice components (ASR, text-to-speech)
   are shown for completeness but are not evaluated in this paper; see
   Section~\ref{sec:limitations}.}
