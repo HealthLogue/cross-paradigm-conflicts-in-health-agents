@@ -87,8 +87,10 @@
 % ============================= ROW 2 =============================
 \node[stage] (gen) at (0,-5.05)
   {\textbf{Grounded Generation}\\[1pt]per-claim citations};
-\node[below=2pt of gen, inner sep=0pt]
+\node[below=2pt of gen, inner sep=0pt] (chips)
   {\textcolor{cbBlue}{\rule{4.5pt}{3.5pt}}\;\textcolor{cbOrange}{\rule{4.5pt}{3.5pt}}\;\textcolor{cbGreen}{\rule{4.5pt}{3.5pt}}};
+\node[note, below=1.5pt of chips, text width=3.1cm]
+  {\textit{each cited sentence keeps its paradigm's colour}};
 
 \node[stage] (conf) at (3.5,-5.05)
   {\textbf{Cross-Paradigm Conflict Check}\\[1pt]LLM judge, per paradigm};
