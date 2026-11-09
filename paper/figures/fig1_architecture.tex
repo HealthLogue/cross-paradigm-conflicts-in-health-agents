@@ -1,0 +1,171 @@
+% Figure 1 -- system architecture.
+%
+% Authored directly in TikZ (not script-generated) so this is a true
+% vector figure that inherits the paper's own font. Every box is a node
+% with a fixed `text width`, so labels wrap inside their borders and
+% cannot overflow; vertical stacks are chained with `below=.. of ..`
+% rather than absolute coordinates, so boxes cannot overlap whatever
+% their content height turns out to be.
+%
+% Palette is Okabe-Ito (colorblind-safe).
+
+\definecolor{cbBlue}{HTML}{0072B2}
+\definecolor{cbOrange}{HTML}{BF6900}
+\definecolor{cbGreen}{HTML}{00806A}
+\definecolor{cbRed}{HTML}{D55E00}
+\definecolor{cbInk}{HTML}{1F2430}
+\definecolor{cbLine}{HTML}{4D4D4D}
+\definecolor{cbBlueL}{HTML}{DEEBF7}
+\definecolor{cbOrangeL}{HTML}{FBEAD4}
+\definecolor{cbGreenL}{HTML}{D7F0E9}
+\definecolor{cbRedL}{HTML}{FBE3D6}
+\definecolor{cbPanel}{HTML}{FBFAF4}
+\definecolor{cbGhost}{HTML}{EFEFEF}
+
+\begin{tikzpicture}[
+  font=\scriptsize,
+  >=stealth,
+  stage/.style={
+    draw=cbLine, line width=0.5pt, rounded corners=2pt,
+    fill=white, align=center, text width=2.45cm, inner sep=3.4pt,
+    text=cbInk},
+  lane/.style={
+    draw, line width=0.6pt, rounded corners=2pt,
+    align=left, text width=3.9cm, inner sep=3.4pt},
+  note/.style={align=center, text=cbInk, font=\tiny},
+  flow/.style={->, draw=cbLine, line width=0.5pt},
+  plain/.style={draw=cbLine, line width=0.5pt},
+  elabel/.style={font=\tiny, text=cbInk, inner sep=1.5pt},
+  badge/.style={
+    circle, fill=cbInk, text=white, font=\tiny\bfseries,
+    inner sep=0.8pt, minimum size=3.1mm, draw=white, line width=0.4pt},
+]
+
+% ============================= ROW 1 =============================
+\node[stage] (q) at (0,0)
+  {\textbf{Spoken Health Query}\\[1pt]voice or typed};
+\node[note, below=3pt of q, text width=2.7cm] (qex)
+  {\textit{``Can I take ashwagandha with my thyroid medicine?''}};
+
+\node[stage] (asr) at (3.5,0)
+  {\textbf{ASR with Ayurvedic-Term Biasing}\\[1pt]Whisper $+$ $\sim$400-term lexicon};
+
+\node[stage] (router) at (7.0,0)
+  {\textbf{Paradigm Router}\\[1pt]claim-type tagging, relevance scoring};
+
+% ---- per-paradigm retrieval lanes (chained, so they cannot overlap) ----
+\node[lane, draw=cbBlue, fill=cbBlueL] (allo) at (11.9,1.15)
+  {\textbf{\textcolor{cbBlue}{Allopathic}}\hfill\textit{\tiny top-$k$ chunks}\\[1pt]
+   guidelines, MedlinePlus, WHO fact sheets};
+\node[lane, draw=cbOrange, fill=cbOrangeL, below=5pt of allo] (ayur)
+  {\textbf{\textcolor{cbOrange}{Ayurveda}}\hfill\textit{\tiny top-$k$ chunks}\\[1pt]
+   AYUSH publications, Pharmacopoeia};
+\node[lane, draw=cbGreen, fill=cbGreenL, below=5pt of ayur] (fit)
+  {\textbf{\textcolor{cbGreen}{Fitness and Lifestyle}}\hfill\textit{\tiny top-$k$ chunks}\\[1pt]
+   WHO activity guidelines, ACSM position stands};
+
+\begin{scope}[on background layer]
+  \node[draw=cbLine, dashed, line width=0.5pt, rounded corners=3pt,
+        fill=cbPanel, fit=(allo)(ayur)(fit), inner sep=5pt] (panel) {};
+\end{scope}
+\node[above=3pt of panel, font=\scriptsize\bfseries, text=cbInk]
+  {Per-Paradigm Retrieval};
+
+\node[note, below=4pt of panel, text width=4.9cm] (prov)
+  {Provenance record on every chunk: paradigm $\cdot$ source id, section, URL
+   $\cdot$ source class $\cdot$ evidence level (within paradigm) $\cdot$ claim type\\[1.5pt]
+   \textit{\textcolor{cbLine}{carried through generation, so every sentence inherits its origin}}};
+
+% ---- entity repair callout ----
+\node[draw=cbLine, dashed, line width=0.5pt, rounded corners=2pt,
+      fill=cbPanel, align=center, text width=2.45cm, inner sep=3.4pt,
+      below=0.8cm of asr] (er)
+  {\textbf{Entity repair}\\[1pt]
+   \textcolor{cbLine}{\sout{ashwa gandha}} $\rightarrow$
+   \textbf{\textcolor{cbBlue}{ashwagandha}}};
+
+% ============================= ROW 2 =============================
+\node[stage] (gen) at (0,-5.05)
+  {\textbf{Grounded Generation}\\[1pt]per-claim citations};
+\node[below=2pt of gen, inner sep=0pt] (chips)
+  {\textcolor{cbBlue}{\rule{4.5pt}{3.5pt}}\;\textcolor{cbOrange}{\rule{4.5pt}{3.5pt}}\;\textcolor{cbGreen}{\rule{4.5pt}{3.5pt}}};
+\node[note, below=1.5pt of chips, text width=3.1cm]
+  {\textit{each cited sentence keeps its paradigm's colour}};
+
+\node[stage] (conf) at (3.5,-5.05)
+  {\textbf{Cross-Paradigm Conflict Check}\\[1pt]LLM judge, per paradigm};
+
+\node[stage, draw=cbGreen, fill=cbGreenL, text width=2.7cm] (syn) at (7.6,-4.25)
+  {\textbf{\textcolor{cbGreen}{Grounded Synthesis}}\\[1pt]multi-paradigm citations};
+\node[stage, draw=cbOrange, fill=cbOrangeL, text width=2.7cm] (disc) at (7.6,-5.85)
+  {\textbf{\textcolor{cbOrange}{Selective Disclosure}}\\[1pt]state each position and its evidence level};
+
+\node[draw=cbLine, line width=0.4pt, rounded corners=2pt, fill=cbGhost,
+      align=center, text width=2.7cm, inner sep=3pt, below=0.5cm of disc]
+      (ghost) {\textcolor{cbLine}{silent blending}};
+\draw[cbRed, line width=0.6pt] (ghost.south west) -- (ghost.north east);
+\draw[cbRed, line width=0.6pt] (ghost.north west) -- (ghost.south east);
+\node[note, below=2pt of ghost, text width=3.4cm, text=cbRed]
+  {\textit{the failure mode this system targets}};
+
+\node[stage, draw=cbRed, fill=cbRedL, text width=2.6cm] (safe) at (11.9,-5.05)
+  {\textbf{\textcolor{cbRed}{Safety Gate}}\\[1pt]
+   red flags $\cdot$ interactions $\cdot$ dosage bounds $\cdot$ escalate};
+\node[note, below=3pt of safe, text width=3.1cm]
+  {\textit{both sides measured: harmful response vs.\ over-refusal}};
+
+% ============================= legend =============================
+\node[draw=cbLine, line width=0.5pt, rounded corners=2pt, fill=white,
+      align=left, text width=4.1cm, inner sep=4pt] (legend) at (1.3,2.25)
+  {\textbf{Baselines compared}\\[2pt]
+   \tiny $\circ$~No-retrieval LLM\\
+   \tiny $\circ$~Generic RAG (single merged corpus)\\
+   \tiny $\bullet$~Paradigm-aware system (this work)};
+
+% ============================= logging strip =============================
+\node[draw=cbLine, line width=0.5pt, rounded corners=2pt, fill=cbPanel,
+      align=center, text width=14.2cm, inner sep=4.5pt] (log) at (6.0,-8.65)
+  {\textbf{Structured JSONL Logging at Every Stage}\\[1.5pt]
+   \tiny transcript $\cdot$ retrieved chunks per paradigm $\cdot$ cited claims
+   $\cdot$ conflict flags $\cdot$ safety decisions $\cdot$ latency $\cdot$ tokens};
+
+% ============================= badges =============================
+\node[badge] at (q.north west) {1};
+\node[badge] at (asr.north west) {2};
+\node[badge] at (router.north west) {3};
+\node[badge] at (panel.north west) {4};
+\node[badge] at (gen.north west) {5};
+\node[badge] at (conf.north west) {6};
+\node[badge] at (syn.north west) {7};
+\node[badge, fill=cbRed] at (safe.north west) {8};
+
+% ============================= flows =============================
+\draw[flow] (q) -- (asr);
+\draw[flow] (asr) -- (router);
+\draw[flow] (router) -- (panel.west);
+
+% measured error-propagation path
+\draw[->, draw=cbRed, line width=0.5pt, dashed]
+  (er.east) -- ($(er.east)!0.5!(panel.south -| er.east)$) -|
+  ($(panel.south)+(-0.9,0)$);
+\node[elabel, text=cbRed, above, inner sep=2.5pt]
+  at ($(er.east)+(2.05,0)$) {\textit{entity error propagates}};
+
+% lanes converge, then wrap down into row 2
+\coordinate (conv) at ($(panel.east)+(0.45,0)$);
+\coordinate (chan) at (0,-3.55);
+\draw[plain] (allo.east) -| (conv);
+\draw[plain] (ayur.east) -- (conv);
+\draw[plain] (fit.east)  -| (conv);
+\draw[flow] (conv) -- (conv |- chan) -- (gen.north |- chan) -- (gen.north);
+
+\draw[flow] (gen) -- (conf);
+\draw[flow] (conf.east) -| ($(conf.east)!0.45!(syn.west)$) |- (syn.west);
+\draw[flow] (conf.east) -| ($(conf.east)!0.45!(disc.west)$) |- (disc.west);
+\node[elabel, above, inner sep=2.5pt] at ($(syn.west)+(-0.5,0)$) {\textit{concordant}};
+\node[elabel, below, inner sep=2.5pt] at ($(disc.west)+(-0.5,0)$) {\textit{discordant}};
+
+\draw[flow] (syn.east)  -| ($(syn.east)!0.5!(safe.west)$)  |- (safe.west);
+\draw[flow] (disc.east) -| ($(disc.east)!0.5!(safe.west)$) |- (safe.west);
+
+\end{tikzpicture}

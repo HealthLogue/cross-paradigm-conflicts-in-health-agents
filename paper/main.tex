@@ -1,4 +1,7 @@
-\documentclass[letterpaper]{article}
+% Anonymous review build. Delete `submission' for the camera-ready:
+% that restores the author/affiliation block and the Acknowledgments
+% section (which is guarded by \showauthors@on below) automatically.
+\documentclass[letterpaper,submission]{article}
 \usepackage{aaai2027}
 \usepackage[hyphens]{url}
 \usepackage{graphicx}
@@ -9,6 +12,11 @@
 \frenchspacing
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{ulem}
+\normalem
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,backgrounds,calc,arrows}
 \renewcommand{\arraystretch}{1.15}
 \pdfinfo{
 /TemplateVersion (2027.2)
@@ -18,13 +26,16 @@
 Attributing Claims and Disclosing Disagreement Across\\
 Allopathic, Ayurvedic and Fitness Knowledge}
 
+% Suppressed automatically in `submission' mode by the aaai2027 class.
 \author{
     Harshul Jain\textsuperscript{\rm 1},
     Parv Khatri\textsuperscript{\rm 1},
-    Tanya Sah\textsuperscript{\rm 1}
+    Tanya Sah\textsuperscript{\rm 1},
+    Vizuara AI Labs\textsuperscript{\rm 2}
 }
 \affiliations{
-    \textsuperscript{\rm 1}Independent Researcher\\
+    \textsuperscript{\rm 1}Independent Researcher \quad
+    \textsuperscript{\rm 2}Vizuara AI Labs\\
     harshuljain1393@gmail.com, khatriparv@gmail.com, tanyasah20@gmail.com
 }
 
@@ -275,7 +286,7 @@ used.
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.97\linewidth]{figures/fig1_method.png}
+  \resizebox{\linewidth}{!}{\input{figures/fig1_architecture}}
   \caption{Target architecture. The voice components (ASR, text-to-speech)
   are shown for completeness but are not evaluated in this paper; see
   Section~\ref{sec:limitations}.}
@@ -783,10 +794,15 @@ with real statistical power, clinician review of the safety labels, and an
 evaluation that finally includes real speech rather than written
 stand-ins for it.
 
+% AAAI-27 requires acknowledgements to be omitted from review submissions.
+% \showauthors@on is emptied by the class's `submission' option, so this
+% section appears only in the de-anonymized camera-ready build.
+\if T\showauthors@on
 \section*{Acknowledgments}
 
 This project began from a starter kit and mentorship provided by Vizuara
 AI Labs; we thank them for that support.
+\fi
 
 {\small
 \bibliographystyle{plainnat}
