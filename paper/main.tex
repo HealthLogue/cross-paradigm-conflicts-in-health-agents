@@ -898,18 +898,17 @@ API calls; reads already-committed data).
   \end{tabular}
 \end{table*}
 
-\subsection{Context-recall reproduction attempt}
+\subsection{Context-recall reproduction}
 \label{sec:appendix-contextrecall}
 
 Table~\ref{tab:main}'s context-recall values for Generic RAG (89.5) and
-Strategy A (79.0) predate the context\_recall metric and were
-recomputed from saved transcripts that are no longer available. A
-from-scratch, free recomputation (retrieval only, no generator calls)
-gives close but not identical values -- 90.2 and 78.7 respectively --
-most likely from the same kind of threshold boundary-sensitivity discussed
-in Section~\ref{sec:audit}, not from an error in the reported numbers. An
-exact match requires re-running the original billed configuration and is
-left for the camera-ready version if one is prepared.
+Strategy A (79.0) were computed after the fact from the saved Phase~9
+transcripts. These transcripts are kept outside the repository. Running
+retrieval alone (no generator or judge calls) with the current code on the
+query text saved in those transcripts gives both values exactly. Running it
+on the current input-repair output gives 90.2 and 78.7 instead. The gap comes
+from the input repair fix, which changes 55 of 315 queries
+(Table~\ref{tab:posthoc}). It is not a change in retrieval or scoring.
 
 
 \end{document}
