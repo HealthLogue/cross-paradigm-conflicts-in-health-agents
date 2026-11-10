@@ -796,12 +796,14 @@ stand-ins for it.
 % AAAI-27 requires acknowledgements to be omitted from review submissions.
 % \showauthors@on is emptied by the class's `submission' option, so this
 % section appears only in the de-anonymized camera-ready build.
+\makeatletter
 \if T\showauthors@on
 \section*{Acknowledgments}
 
 This project began from a starter kit and mentorship provided by Vizuara
 AI Labs; we thank them for that support.
 \fi
+\makeatother
 
 {\small
 \bibliographystyle{plainnat}
