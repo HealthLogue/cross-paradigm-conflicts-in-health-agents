@@ -51,7 +51,7 @@ These are real caveats, not TODOs we forgot to finish. Do not quote the numbers 
 - **The conflict judge is not human-validated.** All conflict metrics depend on one LLM judge.
   On gold chunks it reaches F1 77.6, but 38 of its 83 positive calls break its own prompt's rules;
   enforcing those rules mechanically drops it to 60.6. Reproduce with
-  `python -m src.validate_conflict_detector`.
+  `python -m src.validate_judge_rules` (reads committed data, no API calls).
 - **Labels are AI-drafted.** Questions, gold chunks, agreement labels and the held-out safety set
   were written by LLM workflows and checked by an agent — not by clinicians or Ayurveda scholars.
 - **No real speech.** The "spoken" variants are written text. We make no ASR claims.
