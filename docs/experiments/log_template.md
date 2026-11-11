@@ -1741,3 +1741,38 @@ Verdict: no gate keeps its lead over generic RAG after the fixes, slightly wider
 (conflict F1 +6.8, silent blending −6.9), and still not significant. Generic RAG keeps the
 higher context_recall. False disclosure is a near tie (8.3 vs 8.8). No gate and the dense gate
 are again within 2 discordant items. Safety is identical across retrievers (query-only gate).
+
+### Table 1ag: evidence-level ablation on no gate, post-hoc, frozen test, 1 seed (2026-11-11, Vizuara review V16)
+
+**Post-hoc.** Approved by Harshul with V15. Same code, config and settings as Table 1af, plus
+`--no-evidence-level` (the judge gets each paradigm's top-retrieved chunk instead of its
+strongest-evidence chunk). Judge and NLI caches: copies of the V15 caches
+(`results/posthoc_test/{judge,nli}_cache_nogate_noev.jsonl`).
+
+```
+python -m src.run_eval --config configs/api_openai_nogate.yaml --questions data/questions_test.jsonl \
+  --systems paradigm_aware --policies selective_disclosure --nli --conflict-detector llm \
+  --no-evidence-level --seeds 1 --budget-usd 2 --nli-cache results/posthoc_test/nli_cache_nogate_noev.jsonl \
+  --conflict-cache results/posthoc_test/judge_cache_nogate_noev.jsonl --out results/posthoc_test/nogate_noev
+```
+
+Run: `results/posthoc_test/nogate_noev`. 0 judge errors. Spend $0.36 across 407 calls (cap $2).
+A first attempt crashed after 27 items on `http.client.IncompleteRead` from the OpenAI API
+(`src/llm_clients._post_json` does not retry it). It wrote no metrics and no spend line, so its
+spend was not logged; estimated under $0.10. Its judge replies were reused through the cache.
+Its outputs are not used.
+
+| System | Conflict F1 | Silent blending | False disclosure | Paradigm F1 | Cit. prec. | context_recall | Esc. recall / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| no gate, post-hoc (1af) | 52.8 [42.2–62.5] | 56.3 [45.6–66.3] | 8.3 [4.9–11.9] | 88.6 | 37.4 | 83.5 | 61.6 / 10.3 |
+| no gate − evidence-level field | 55.6 [45.5–64.9] | 51.7 [41.1–62.1] | 9.6 [5.9–13.7] | 88.8 | 36.7 | 83.5 | 61.6 / 10.3 |
+
+Paired exact McNemar, A = no gate (1af), B = no gate − evidence level: discordant caught only A 4,
+only B 8 (p = 0.39); false alarms on 228 non-discordant only A 6, only B 9 (p = 0.61); concordant
+only (81) 5 vs 5 (p = 1.0).
+
+Verdict: as on the RRF gate, removing the evidence-level field does not hurt detection. Here it
+catches 4 more discordant items net and raises 3 more false alarms net. Nothing is significant.
+The paper must not say the evidence level improves detection or disclosure (V17). Paradigm F1
+moves 88.6 → 88.8 although retrieval is identical; that is generator variation in which
+paradigms the answer cites, not a retrieval change.
