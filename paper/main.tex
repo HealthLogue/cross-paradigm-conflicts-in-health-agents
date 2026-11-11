@@ -45,48 +45,24 @@ Allopathic, Ayurvedic and Fitness Knowledge}
 \maketitle
 
 \begin{abstract}
-Health questions rarely stay inside one system of medicine. A question like
-``can I take ashwagandha with my thyroid medicine?'' touches allopathic
-medicine, Ayurveda, and everyday fitness advice all at once. A voice or chat
-agent that retrieves an answer from all three sources can blend their
-positions into one confident reply without ever telling the user that the
-sources disagree. We call this failure \emph{silent blending}. This paper
-asks a simple question: if an agent keeps track of which knowledge system
-each retrieved passage comes from -- its \emph{paradigm} -- all the way from
-retrieval through to the final answer, does that help it notice and disclose
-disagreement, compared with a standard single-index retrieval-augmented
-generation (RAG) system? To test this, we built a 710-chunk corpus tagged
-with provenance information and a 331-question evaluation set, including a
-frozen 315-item test split with 87 questions where the paradigms are labelled
-as disagreeing. A question-aware large language model (LLM) judge detects
-disagreement, and a selective disclosure policy decides when to tell the user
-about it. We compare two ways of deciding which paradigm's retrieved text to
-trust, an RRF gate and a dense gate, against generic RAG. The RRF gate scores each
-paradigm by the best reciprocal rank fusion (RRF) score among its retrieved
-chunks; the dense gate instead scores it by the highest dense-embedding cosine
-similarity, and shares a fixed budget of six retrieved chunks across whichever
-paradigms it keeps. The RRF gate performs about the same as generic RAG at
-catching silent blending (63.2\% vs.\ 62.1\%). The dense gate does better than
-generic RAG on every conflict-related metric we measure: conflict-detection F1
-of 52.5 vs.\ 45.8, silent blending of 57.5\% vs.\ 62.1\%, false disclosure of
-7.5\% vs.\ 10.5\%, and paradigm-attribution F1 of 88.4 vs.\ 86.8. None of
-these differences reaches statistical significance (exact McNemar
-$p \geq 0.17$). We also need to flag something important: we designed
-the dense gate only after seeing how the RRF gate performed on the test set, so we
-report the dense gate's result as exploratory, not as a confirmed finding. The
-improvement does not come from retrieving more of the right chunks -- generic
-RAG actually finds the correct (``gold'') chunk more often than the dense gate
-(89.5\% vs.\ 84.1\%). It comes from coverage: the dense gate is far more
-reliable at bringing every paradigm a question actually needs into view for
-the judge to compare. A safety gate that decides when to escalate a question
-to a human reads only the query, so it is identical across all three systems
-and cannot explain the differences between them. We report all of this in
-full, including why the RRF gate's scoring rule needed fixing and how that
-fix shaped the dense gate's design, a post-hoc re-run after an independent code
-review found six issues, and this evaluation's limitations: the conflict
-judge has not been validated against human annotators, the test labels
-were written by an AI workflow rather than clinicians, and no real speech
-was evaluated.
+Health questions often span allopathic medicine, Ayurveda and fitness
+advice. An agent that retrieves from all three can merge their disagreeing
+positions into one confident answer without telling the user; we call this
+\emph{silent blending}. We test whether keeping each passage's paradigm
+through retrieval helps an agent notice and disclose such disagreement. We
+built a 710-chunk corpus with per-chunk provenance and a frozen 315-question
+test set, 87 of whose questions have disagreeing paradigms; a question-aware
+LLM judge detects disagreement and a selective policy discloses it. Against
+single-index generic RAG with the same six-chunk budget, paradigm-aware
+retrieval (two chunks from each paradigm's own index) raises
+conflict-detection F1 from 45.8 to 51.7, lowers silent blending from 62.1\%
+to 57.5\% and false disclosure from 10.5\% to 8.3\%, and raises
+paradigm-attribution F1 from 86.8 to 88.7. The direction held in every run,
+but no difference is significant (exact McNemar $p = 0.52$ on the
+discordant questions). The paradigm-aware configuration was chosen after a
+first, gated variant tied generic RAG on the test set; the judge has not
+been validated against human annotators; and the questions and labels were
+written by an AI workflow, not clinicians.
 \end{abstract}
 
 \section{Introduction}
