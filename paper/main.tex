@@ -269,13 +269,34 @@ during curation and have known imperfections (Section~\ref{sec:limitations}).
 
 The 331 questions are split into a 16-item development set, used for all
 prompt and threshold choices, and a 315-item test set that was frozen
-before the experiments and never edited. By question class the test set
-has 105 single-paradigm, 65 concordant, 72 discordant and 73
-safety-critical items. Each item carries relevant paradigms, gold chunk IDs,
-an agreement label, a disagreement type (recommendation conflicts,
-mechanism differs, evidence-level gap) and a rubric. Conflict metrics use
-the agreement label: 87 test items are discordant (including some
-safety-critical ones) and 228 are not (81 concordant, 147 single-paradigm).
+before the experiments and never edited. Each item carries a question
+class, relevant paradigms, gold chunk IDs, an agreement label, a
+disagreement type (recommendation conflicts, mechanism differs,
+evidence-level gap) and a rubric. Conflict metrics use the agreement
+label, not the class: safety-critical items can be discordant too, so the
+test set has 87 discordant items and 228 that are not
+(Table~\ref{tab:evalset}).
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Test items by question class (rows) and gold agreement label
+  (columns). Conflict metrics use the column totals.}
+  \label{tab:evalset}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Class & Discordant & Concordant & Single & Total \\
+    \midrule
+    Discordant & 72 & 0 & 0 & 72 \\
+    Concordant & 0 & 65 & 0 & 65 \\
+    Single-paradigm & 0 & 0 & 105 & 105 \\
+    Safety-critical & 15 & 16 & 42 & 73 \\
+    \midrule
+    Total & 87 & 81 & 147 & 315 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 Items were drafted by an LLM workflow and checked by an agent, not by
 clinicians or Ayurveda practitioners. Each item also has a written
 ``spoken'' variant (filler words, misheard Ayurvedic terms). No audio is
