@@ -135,15 +135,11 @@ separate per-paradigm indexes with provenance tags. So the ``just prompt it
 to disclose'' version is our generic RAG baseline, and the question is
 whether paradigm-aware retrieval improves on it.
 
-This paper reports what happened when we actually tried this, including a
-result that, at first, did not support the idea at all. We include it
-because the reasoning behind why it failed turned out to matter as much as
-the final numbers, and because the same mistake is easy for any team
-building a per-paradigm retriever to repeat. Our first attempt at a
+Our first attempt did not support the idea, and we report why, because
+the same mistake is easy to make in any per-paradigm retriever. Our first attempt at a
 paradigm-aware routing rule -- we call it the RRF gate, and it gates each
 paradigm's retrieved passages using an RRF (reciprocal rank fusion) score --
-came out tied with generic RAG on our frozen test set. We looked for why.
-It turned out the tie came from the gate, not from the idea of tracking
+came out tied with generic RAG on our frozen test set. The tie came from the gate, not from the idea of tracking
 paradigm identity: the gate compared retrieval scores from separate
 per-paradigm indexes, and those scores are not on a common scale. With the
 gate removed -- plain per-paradigm retrieval with the same six-chunk budget
@@ -495,13 +491,8 @@ its own test run; it has no tuned setting. Section~\ref{sec:results} shows
 that it and the dense gate give almost the same results. The problem was the
 RRF gate's score, not per-paradigm retrieval.
 
-Neither of these two systems was pre-registered. The dense gate is the more
-post hoc of the two: its threshold came from the dev set, but the decision to
-score by dense cosine instead of RRF was made after test-split diagnostics
-showed the RRF gate was broken. No gate has nothing to tune, but we set it up
-after seeing the RRF gate's test result. Neither was re-tuned after its own
-test run, and we never re-read generated answers to choose either. We
-therefore treat both results as exploratory, not as confirmed findings.
+Neither system was pre-registered, so we treat both results as
+exploratory (Section~\ref{sec:limitations}).
 
 \section{Results}
 \label{sec:results}
@@ -558,9 +549,8 @@ the 87 discordant items (1 each way, $p = 1.0$) and 2 of the 228 others
 ($p = 0.5$), so the dense gate adds almost nothing over no gate. The dense
 gate against the RRF gate on the discordant items comes out 8 vs.\ 3
 ($p = 0.23$). In every one of these comparisons the confidence intervals
-overlap. By our estimate, detecting a gap this size at conventional
-statistical power would require roughly ten times as many discordant
-items as we have.
+overlap. Section~\ref{sec:limitations} gives the sample size a confirmation
+would need.
 
 If the gain is not statistically confirmed, where does it come from?
 Not from retrieving more of the right chunks: generic RAG finds a gold chunk more often than no gate or the dense gate
@@ -718,10 +708,15 @@ not use it as evidence either way.
   clinicians or Ayurveda scholars. We see this as an important gap to close
   before trusting these numbers as clinical ground truth.
 \item \textbf{The paradigm-aware results are post hoc, and the effect is
-  small.} No difference from generic RAG reaches statistical significance.
-  No gate was set up after the RRF gate's test result, and the dense gate's
-  scoring rule was chosen after test-set diagnostics. Confirming either
-  properly needs a new, independent held-out discordant set.
+  small.} Neither paradigm-aware system was pre-registered. No gate has
+  nothing to tune, but we set it up after seeing the RRF gate's test
+  result. The dense gate's threshold came from the dev set, but the
+  decision to score by dense cosine was made after test-split diagnostics
+  showed the RRF gate was broken. Neither was re-tuned after its own test
+  run, and we never re-read generated answers to choose either. No
+  difference from generic RAG reaches statistical significance. Detecting
+  a gap this size at conventional power would need roughly ten times our
+  87 discordant items, on a new, independent held-out set.
 \item \textbf{The dense gate leans on a general-purpose embedding model
   that was never tuned for Ayurvedic text.} The dense gate scores each
   paradigm by dense cosine similarity using all-MiniLM-L6-v2, a general
