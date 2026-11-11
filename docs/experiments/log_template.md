@@ -1674,3 +1674,16 @@ safety evidence, not these.
 
 Experiments wrapped here. Open, not experiments: paper rewrite; human check of the judge;
 clinician check of the held-out safety labels; real audio.
+
+### Note: system names in the paper (2026-11-11, Vizuara review V12)
+
+The paper now uses these names; the log keeps its older ones. Watch out: "A" in Tables 1z/1ab is the no-gate run, but "Strategy A" in the old paper draft was the RRF gate.
+
+| Paper | Log | Config |
+|---|---|---|
+| generic RAG | generic_rag | any config, `--systems generic_rag` |
+| paradigm-aware (no gate) | gate off (Table 1x); "A" / "fix A" (Tables 1z, 1ab) | `configs/api_openai_nogate.yaml` |
+| RRF gate | Phase 9 paradigm_aware; called "Strategy A" in the old paper draft | `configs/api_openai.yaml`, `--systems paradigm_aware` |
+| dense gate | Option B / Strategy B, Tables 1y/1z/1ac/1ae | `configs/api_openai_denseroute.yaml` |
+
+Timeline: the RRF gate's first test result is `d963abd` (2026-11-05). The no-gate config was added in `21c9a8c` (2026-11-06), after that result, and was not changed before its test run. It has no tuned threshold.

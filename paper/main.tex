@@ -61,28 +61,28 @@ frozen 315-item test split with 87 questions where the paradigms are labelled
 as disagreeing. A question-aware large language model (LLM) judge detects
 disagreement, and a selective disclosure policy decides when to tell the user
 about it. We compare two ways of deciding which paradigm's retrieved text to
-trust, Strategy A and Strategy B, against generic RAG. Strategy A scores each
+trust, an RRF gate and a dense gate, against generic RAG. The RRF gate scores each
 paradigm by the best reciprocal rank fusion (RRF) score among its retrieved
-chunks; Strategy B instead scores it by the highest dense-embedding cosine
+chunks; the dense gate instead scores it by the highest dense-embedding cosine
 similarity, and shares a fixed budget of six retrieved chunks across whichever
-paradigms it keeps. Strategy A performs about the same as generic RAG at
-catching silent blending (63.2\% vs.\ 62.1\%). Strategy B does better than
+paradigms it keeps. The RRF gate performs about the same as generic RAG at
+catching silent blending (63.2\% vs.\ 62.1\%). The dense gate does better than
 generic RAG on every conflict-related metric we measure: conflict-detection F1
 of 52.5 vs.\ 45.8, silent blending of 57.5\% vs.\ 62.1\%, false disclosure of
 7.5\% vs.\ 10.5\%, and paradigm-attribution F1 of 88.4 vs.\ 86.8. None of
 these differences reaches statistical significance (exact McNemar
 $p \geq 0.17$). We also need to flag something important: we designed
-Strategy B only after seeing how Strategy A performed on the test set, so we
-report Strategy B's result as exploratory, not as a confirmed finding. The
+the dense gate only after seeing how the RRF gate performed on the test set, so we
+report the dense gate's result as exploratory, not as a confirmed finding. The
 improvement does not come from retrieving more of the right chunks -- generic
-RAG actually finds the correct (``gold'') chunk more often than Strategy B
-(89.5\% vs.\ 84.1\%). It comes from coverage: Strategy B is far more
+RAG actually finds the correct (``gold'') chunk more often than the dense gate
+(89.5\% vs.\ 84.1\%). It comes from coverage: the dense gate is far more
 reliable at bringing every paradigm a question actually needs into view for
 the judge to compare. A safety gate that decides when to escalate a question
 to a human reads only the query, so it is identical across all three systems
 and cannot explain the differences between them. We report all of this in
-full, including why Strategy A's scoring rule needed fixing and how that
-fix shaped Strategy B's design, a post-hoc re-run after an independent code
+full, including why the RRF gate's scoring rule needed fixing and how that
+fix shaped the dense gate's design, a post-hoc re-run after an independent code
 review found six issues, and this evaluation's limitations: the conflict
 judge has not been validated against human annotators, the test labels
 were written by an AI workflow rather than clinicians, and no real speech
@@ -140,15 +140,15 @@ result that, at first, did not support the idea at all. We include it
 because the reasoning behind why it failed turned out to matter as much as
 the final numbers, and because the same mistake is easy for any team
 building a per-paradigm retriever to repeat. Our first attempt at a
-paradigm-aware routing rule -- we call it Strategy A, and it gates each
+paradigm-aware routing rule -- we call it the RRF gate, and it gates each
 paradigm's retrieved passages using an RRF (reciprocal rank fusion) score --
 came out tied with generic RAG on our frozen test set. That was not the
 result we expected, so before concluding anything we went looking for why.
 It turned out the tie came from how that particular gate scored paradigms
 against each other, not from any flaw in the underlying idea of tracking
-paradigm identity. Using what we learned, we designed a second strategy,
-Strategy B, which gates on dense-embedding cosine similarity instead. With
-Strategy B, the paradigm-aware system comes out ahead of generic RAG on
+paradigm identity. Using what we learned, we designed a second gate,
+the dense gate, which gates on dense-embedding cosine similarity instead. With
+the dense gate, the paradigm-aware system comes out ahead of generic RAG on
 every conflict metric we track -- though, as we discuss in detail, the
 margins are small enough that our 87 discordant test items cannot rule out
 chance.
@@ -465,12 +465,12 @@ phrasing, not in whether a conflict was correctly detected or disclosed.
 \label{sec:audit}
 
 Our first paradigm-aware system used a routing strategy we call
-\textbf{Strategy A}. Before the judge ever sees a chunk, a gate decides
+\textbf{the RRF gate}. Before the judge ever sees a chunk, a gate decides
 whether to keep or drop each paradigm's retrieved chunks: it keeps a
 paradigm only if the top RRF score of its index clears an absolute floor
 and sits within a relative margin of the best paradigm's score, with both
 thresholds chosen on the dev set. When we ran this on the frozen test set,
-Strategy A came out tied with generic RAG (Table~\ref{tab:main}, row 2).
+the RRF gate came out tied with generic RAG (Table~\ref{tab:main}, row 2).
 A tie was not what we expected going in, so rather than simply report it,
 we went looking for why -- using only retrieval-level computation, with no
 new model calls and no re-reading of any generated answer.
@@ -495,24 +495,27 @@ same 0-1 scale for every index -- reached an AUROC of 0.88 on dev. That is
 a real signal, not noise, which told us the fix was to score paradigms
 differently rather than to abandon the idea of gating at all.
 
-That is exactly what \textbf{Strategy B} does: it gates on the maximum
+That is exactly what \textbf{the dense gate} does: it gates on the maximum
 dense cosine per index, with a relative margin of 0.55 chosen on the dev
 set, and shares the six retrieval slots among whichever paradigms it
-keeps (under Strategy A, each kept paradigm got a fixed two of the six
-slots, so slots belonging to a dropped paradigm were never reused; Strategy
-B lets the kept paradigms use the full budget between them). On the test
-set, Strategy B keeps every needed paradigm on all 87 of the 87 discordant
+keeps (under the RRF gate, each kept paradigm got a fixed two of the six
+slots, so slots belonging to a dropped paradigm were never reused; the dense
+gate lets the kept paradigms use the full budget between them). On the test
+set, the dense gate keeps every needed paradigm on all 87 of the 87 discordant
 items. It is, admittedly, a weak filter in the sense that it also lets
 through 86\% of paradigms the question did not need, and on 262 of the 315
 test items it ends up giving the generator the same context as having no
-gate at all. In other words, Strategy B is best understood as close to
+gate at all. In other words, the dense gate is best understood as close to
 ungated retrieval with a shared slot budget, rather than as a sharp
-relevance filter. We also compared it against an explicit no-gate control
-(retrieval with no routing rule whatsoever) before looking at any test
-result for either, and found that it and Strategy B differ on only two
-discordant items.
+relevance filter. We also ran a no-gate control, paradigm-aware (no gate):
+per-paradigm retrieval with no routing rule, two slots per paradigm and six
+in total, the same budget as generic RAG. We set it up on
+6~November, after the first test result on 5~November had shown the RRF
+gate tied with generic RAG, and fixed it before its own test run; it has
+no tuned setting. It and the dense gate differ on only two discordant
+items.
 
-One caveat is important enough to repeat here: Strategy B is a post hoc
+One caveat is important enough to repeat here: the dense gate is a post hoc
 fix. Its threshold came from the dev set, and once that threshold was
 chosen, its test-set runs were fixed in advance and never re-tuned --
 that part follows normal practice. But the underlying decision to score by
@@ -520,7 +523,7 @@ dense cosine instead of RRF was made only after test-split diagnostics had
 already revealed that the original gate was broken. That is a form of
 looking at the test set before finalizing the method, even though we never
 touched the generated answers or re-tuned anything after the fact. We
-therefore treat Strategy B's result as exploratory evidence that the
+therefore treat the dense gate's result as exploratory evidence that the
 paradigm-aware idea works when gated correctly, not as a confirmed,
 pre-registered finding.
 
@@ -540,8 +543,8 @@ pre-registered finding.
       & Paradigm F1 $\uparrow$ & Ctx $\uparrow$ \\
     \midrule
     Generic RAG & 45.8 {\scriptsize[35.7, 55.8]} & 62.1 {\scriptsize[51.2, 72.0]} & 10.5 {\scriptsize[6.8, 14.5]} & 86.8 & \textbf{89.5} \\
-    Strategy A (RRF gate) & 47.1 {\scriptsize[36.1, 57.3]} & 63.2 {\scriptsize[52.8, 73.1]} & 7.5 {\scriptsize[4.1, 11.1]} & 83.1 & 79.0 \\
-    Strategy B (post hoc) & \textbf{52.5} {\scriptsize[41.7, 62.3]} & \textbf{57.5} {\scriptsize[46.3, 68.0]} & \textbf{7.5} {\scriptsize[4.2, 11.2]} & \textbf{88.4} & 84.1 \\
+    Paradigm-aware, RRF gate & 47.1 {\scriptsize[36.1, 57.3]} & 63.2 {\scriptsize[52.8, 73.1]} & 7.5 {\scriptsize[4.1, 11.1]} & 83.1 & 79.0 \\
+    Paradigm-aware, dense gate (post hoc) & \textbf{52.5} {\scriptsize[41.7, 62.3]} & \textbf{57.5} {\scriptsize[46.3, 68.0]} & \textbf{7.5} {\scriptsize[4.2, 11.2]} & \textbf{88.4} & 84.1 \\
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -555,7 +558,7 @@ pre-registered finding.
   \label{fig:results}
 \end{figure*}
 
-Table~\ref{tab:main} gives the main result. With Strategy B, paradigm-aware
+Table~\ref{tab:main} gives the main result. With the dense gate, paradigm-aware
 retrieval comes out ahead of generic RAG on every metric we report: conflict
 F1 is up by 6.7 points, silent blending is down by 4.6 points, false
 disclosure is down by 3.0 points, and paradigm F1 is up by 1.6 points.
@@ -563,12 +566,12 @@ Citation precision is essentially a wash between the two (37.3 vs.\ 36.3).
 
 That said, none of these differences is statistically significant, and we
 want to be upfront about that rather than let the table speak for itself.
-On the 87 discordant items, Strategy B discloses 12 disagreements that
-generic RAG misses, while generic RAG discloses 8 that Strategy B misses
+On the 87 discordant items, the dense gate discloses 12 disagreements that
+generic RAG misses, while generic RAG discloses 8 that the dense gate misses
 (exact McNemar $p = 0.50$) -- not a meaningful gap. On the 228
-non-discordant items, generic RAG raises 13 false alarms that Strategy B
-avoids, while Strategy B raises 6 that generic RAG avoids ($p = 0.17$).
-Strategy B against Strategy A on the discordant items comes out 8 vs.\ 3
+non-discordant items, generic RAG raises 13 false alarms that the dense gate
+avoids, while the dense gate raises 6 that generic RAG avoids ($p = 0.17$).
+The dense gate against the RRF gate on the discordant items comes out 8 vs.\ 3
 ($p = 0.23$). In every one of these comparisons the confidence intervals
 overlap. By our estimate, detecting a gap this size at conventional
 statistical power would require roughly ten times as many discordant
@@ -576,18 +579,18 @@ items as we have.
 
 If the gain is not statistically confirmed, where does it come from?
 Interestingly, not from retrieving more of the right chunks: generic RAG
-actually finds a gold chunk more often than Strategy B does (context
+actually finds a gold chunk more often than the dense gate does (context
 recall of 89.5 vs.\ 84.1 overall, and 94.3 vs.\ 89.7 on the discordant
-items specifically). Strategy B's advantage instead comes from coverage --
+items specifically). The dense gate's advantage instead comes from coverage --
 it brings every paradigm a question needs in front of the judge on all 87
 of the 87 discordant items, compared with only 73 for generic RAG. This
 matters because a conflict can never be disclosed if one side of it was
 never retrieved in the first place; bringing both sides into view, even
-imperfectly, is exactly what Strategy B does more reliably than generic
+imperfectly, is exactly what the dense gate does more reliably than generic
 RAG.
 
-It is also worth being precise about what caused Strategy A's tie, because
-it is not evidence against paradigm-awareness as an idea. Strategy A had
+It is also worth being precise about what caused the RRF gate's tie, because
+it is not evidence against paradigm-awareness as an idea. The RRF gate had
 lower paradigm F1 and lower context recall than generic RAG, which lines
 up with the needed paradigms its gate was dropping. Changing only the
 scoring rule and the slot budget -- keeping the same judge and the same
@@ -597,8 +600,8 @@ behind generic RAG on silent blending to ahead of it.
 \subsection{Conflict-handling policies}
 
 The comparison in this subsection was run earlier in the project, before
-the routing comparison in Section~\ref{sec:audit}, so it uses Strategy A
-(the RRF gate) rather than Strategy B. That turns out not to matter here:
+the routing comparison in Section~\ref{sec:audit}, so it uses the RRF gate
+rather than the dense gate. That turns out not to matter here:
 the question this table answers is not ``which routing strategy is
 better,'' but ``given a fixed conflict judge, how should its decision be
 turned into user-facing behavior,'' and that question does not depend on
@@ -606,7 +609,7 @@ which retriever fed the judge in the first place.
 
 \begin{table*}[t]
   \caption{Conflict-handling policies on top of the same judge decisions
-  (Strategy A, frozen test split). Discl.\ sent.\ = mean disclosure
+  (the RRF gate, frozen test split). Discl.\ sent.\ = mean disclosure
   sentences added per answer.}
   \label{tab:policies}
   \centering
@@ -643,7 +646,7 @@ correct words, turning ``ayurvedic'' into ``ayurved.'' One judge prompt was
 occasionally showing the judge one chunk's text under a different chunk's
 ID. RRF had an implicit, undocumented tie-break rule. And the ``silent
 arbitration'' policy (keep only the strongest-evidence paradigm) had never
-actually been implemented, despite being listed as an option; it now is. We fixed all six issues and re-ran both Strategy B and
+actually been implemented, despite being listed as an option; it now is. We fixed all six issues and re-ran both the dense gate and
 generic RAG once on the same, unchanged test set (Table~\ref{tab:posthoc}).
 We want to be clear that Table~\ref{tab:main} remains the paper's primary
 result; this re-run is a robustness check on top of it, not a replacement.
@@ -687,7 +690,7 @@ labels, so this number is optimistic.
 
 \subsection{Ablations}
 
-These ablations were run on Strategy A (the original gate), before the comparison in
+These ablations were run on the RRF gate (the original gate), before the comparison in
 Section~\ref{sec:audit}, not on the fixed gate B. Removing the
 evidence-level field from the judge's input lowered silent blending
 slightly (58.6 vs.\ 63.2, confidence intervals overlap), so we find no
@@ -727,27 +730,27 @@ not use it as evidence either way.
   were all drafted by LLM workflows and checked by an agent -- not by
   clinicians or Ayurveda scholars. We see this as an important gap to close
   before trusting these numbers as clinical ground truth.
-\item \textbf{Strategy B is post hoc, and its effect is small.} No
-  difference between Strategy B and generic RAG reaches statistical
-  significance, and Strategy B was designed only after looking at test-set
+\item \textbf{The dense gate is post hoc, and its effect is small.} No
+  difference between the dense gate and generic RAG reaches statistical
+  significance, and the dense gate was designed only after looking at test-set
   diagnostics. Confirming it properly needs a new, independent held-out
   discordant set.
-\item \textbf{Strategy B's gate leans on a general-purpose embedding model
-  that was never tuned for Ayurvedic text.} Strategy B scores each
+\item \textbf{The dense gate leans on a general-purpose embedding model
+  that was never tuned for Ayurvedic text.} the dense gate scores each
   paradigm by dense cosine similarity using all-MiniLM-L6-v2, a general
   English sentence embedding model with no exposure to Sanskrit-derived,
   transliterated Ayurvedic terminology during training. If this model
   embeds Ayurvedic chunks less reliably than allopathic or fitness chunks
-  -- which we consider plausible but have not directly measured -- Strategy
-  B's gate could be systematically weaker for the Ayurveda paradigm
+  -- which we consider plausible but have not directly measured -- the dense
+  gate could be systematically weaker for the Ayurveda paradigm
   specifically, in a way our aggregate metrics would not surface. We did
   not break out the AUROC diagnostic in Section~\ref{sec:audit} or the main
   results by paradigm, and we think doing so, or swapping in an embedding
   model with better coverage of transliterated Indic-language terms, is
-  important follow-up work before relying on Strategy B's gate for
+  important follow-up work before relying on the dense gate for
   Ayurveda in particular.
 \item \textbf{The development set is small.} Every choice that was tuned
-  -- the judge prompt, the RRF gate's thresholds, and Strategy B's 0.55
+  -- the judge prompt, the RRF gate's thresholds, and the dense gate's 0.55
   margin -- was picked on 16 development items, only 7 of them discordant.
   Choices fitted to so few items may not carry over to new questions, and
   none of them was tuned on the test set.
@@ -809,7 +812,7 @@ The mechanism behind the improvement is coverage: a paradigm-aware system
 that is gated correctly is simply more reliable at bringing every paradigm
 a question needs into the context the judge sees. The most useful next
 steps, in our view, are a human validation of the conflict judge, a larger
-held-out set of discordant questions to confirm Strategy B's advantage
+held-out set of discordant questions to confirm the dense gate's advantage
 with real statistical power, clinician review of the safety labels, and an
 evaluation that finally includes real speech rather than written
 stand-ins for it.
@@ -841,12 +844,12 @@ numbers together, alongside the metrics each ablation cannot mechanically
 change (safety and attribution are computed from the query and the
 retrieved chunks, not from the conflict policy, so removing the conflict
 check leaves them identical to the full system by construction, not by
-separate measurement). All ablations were run on Strategy A, before the
-comparison in Section~\ref{sec:audit}; none were repeated on Strategy B.
+separate measurement). All ablations were run on the RRF gate, before the
+comparison in Section~\ref{sec:audit}; none were repeated on the dense gate.
 Cells marked -- were not measured for that variant.
 
 \begin{table*}[t]
-  \caption{Ablations of the paradigm-aware system (Strategy A), frozen test
+  \caption{Ablations of the paradigm-aware system (the RRF gate), frozen test
   split. $^\dagger$ = identical to the full system by construction, not
   independently re-measured.}
   \label{tab:ablation}
@@ -857,7 +860,7 @@ Cells marked -- were not measured for that variant.
     Variant & Silent blend. $\downarrow$ & False disc. $\downarrow$
       & Escal.\ recall $\uparrow$ & Paradigm F1 $\uparrow$ \\
     \midrule
-    Full system (Strategy A)   & 63.2 & 7.5 & 50.7 & 83.1 \\
+    Full system (RRF gate)   & 63.2 & 7.5 & 50.7 & 83.1 \\
     $-$ conflict check          & 100.0 & 0.0 & 50.7$^\dagger$ & 83.1$^\dagger$ \\
     $-$ evidence-level field    & 58.6 & -- & 50.7$^\dagger$ & -- \\
     $-$ per-paradigm index$^\ddagger$ & 62.1 & 10.5 & 50.7$^\dagger$ & 86.8 \\
@@ -886,9 +889,9 @@ question actually needs from ones it does not.
     \toprule
     Score & Split & AUROC & Notes \\
     \midrule
-    RRF top score (A) & test & 0.71 & gate passed 58\% of unneeded, dropped 17\% of needed paradigms \\
-    RRF top score (A) & dev & 0.63 & threshold was chosen here \\
-    Dense max cosine (B) & dev & 0.88 & threshold (relative margin 0.55) chosen here \\
+    RRF top score (RRF gate) & test & 0.71 & gate passed 58\% of unneeded, dropped 17\% of needed paradigms \\
+    RRF top score (RRF gate) & dev & 0.63 & threshold was chosen here \\
+    Dense max cosine (dense gate) & dev & 0.88 & threshold (relative margin 0.55) chosen here \\
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -922,7 +925,7 @@ API calls; reads already-committed data).
 \label{sec:appendix-contextrecall}
 
 Table~\ref{tab:main}'s context-recall values for Generic RAG (89.5) and
-Strategy A (79.0) were computed after the fact from the saved Phase~9
+the RRF gate (79.0) were computed after the fact from the saved Phase~9
 transcripts. These transcripts are kept outside the repository. Running
 retrieval alone (no generator or judge calls) with the current code on the
 query text saved in those transcripts gives both values exactly. Running it
