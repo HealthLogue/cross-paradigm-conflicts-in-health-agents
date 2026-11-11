@@ -1,7 +1,7 @@
-% Anonymous review build. Delete `submission' for the camera-ready:
-% that restores the author/affiliation block and the Acknowledgments
-% section (which is guarded by \showauthors@on below) automatically.
-\documentclass[letterpaper,submission]{article}
+% Camera-ready build: W3PHIAI is single blind, so authors are shown.
+% Add `submission' to the options for an anonymous build; that hides the
+% author block and the Acknowledgments section (guarded below).
+\documentclass[letterpaper]{article}
 \usepackage{aaai2027}
 \usepackage[hyphens]{url}
 \usepackage{graphicx}
@@ -793,9 +793,8 @@ with real statistical power, clinician review of the safety labels, and an
 evaluation that finally includes real speech rather than written
 stand-ins for it.
 
-% AAAI-27 requires acknowledgements to be omitted from review submissions.
-% \showauthors@on is emptied by the class's `submission' option, so this
-% section appears only in the de-anonymized camera-ready build.
+% \showauthors@on is emptied by the `submission' option, so this section
+% is hidden in an anonymous build and shown in the camera-ready build.
 \makeatletter
 \if T\showauthors@on
 \section*{Acknowledgments}
