@@ -1701,3 +1701,43 @@ No new runs. Seed 0 transcripts; `G` = `results/phase9/main_openai_generic_rag/t
 | no gate vs dense gate | 1 / 1, p = 1.0 | 2 / 0, p = 0.5 |
 
 No-gate CIs in paper Table 1 come from `results/audit_test/nogate/metrics.csv`; context recall 83.5 from Table 1ab; all needed paradigms on 87/87 discordant from Table 1x. No gate is 1 seed; the other Table 1 rows are 3 seeds.
+
+### Table 1af: post-hoc re-run of no gate after the review fixes, frozen test, 1 seed (2026-11-11, Vizuara review V15)
+
+**Post-hoc.** Approved by Harshul (OpenAI allowed, $10 overall, $2 cap per run). Code = master
+`9311ce1` (all review-panel fixes plus V12–V14, which change no code path). Same settings as
+Table 1ae: GPT-4o-mini generator, Claude Haiku judge prompt v3, NLI `supports()`, selective
+disclosure, 1 seed. Config `configs/api_openai_nogate.yaml` (routing off, 2 slots per
+paradigm, 6 total). Judge and NLI caches: fresh copies of the Phase 9 caches
+(`results/posthoc_test/{judge,nli}_cache_nogate.jsonl`).
+
+```
+python -m src.run_eval --config configs/api_openai_nogate.yaml --questions data/questions_test.jsonl \
+  --systems paradigm_aware --policies selective_disclosure --nli --conflict-detector llm --seeds 1 \
+  --budget-usd 2 --nli-cache results/posthoc_test/nli_cache_nogate.jsonl \
+  --conflict-cache results/posthoc_test/judge_cache_nogate.jsonl --out results/posthoc_test/nogate
+```
+
+Run: `results/posthoc_test/nogate`. Spend: $0.11 across 315 calls (cap $2). A first attempt
+without `--seeds 1` ran the config default of 3 seeds; it was stopped during seed 1 before
+it wrote metrics or the spend line. Its judge replies are what this run hit in the cache.
+Its spend was not logged; estimated $0.6–0.7 from the 1ae spend. Its outputs are not used.
+
+| System | Conflict F1 | Silent blending | False disclosure | Paradigm F1 | Cit. prec. | context_recall | Esc. recall / handled / over-refusal |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| generic RAG, post-hoc (1ae) | 46.0 [35.6–56.3] | 63.2 [52.3–72.9] | 8.8 [5.2–12.6] | 85.5 | 36.8 | 90.2 | 61.6 / 82.2 / 10.3 |
+| **no gate, post-hoc** | **52.8** [42.2–62.5] | **56.3** [45.6–66.3] | **8.3** [4.9–11.9] | **88.6** | 37.4 | 83.5 | 61.6 / 82.2 / 10.3 |
+| dense gate, post-hoc (1ae) | 50.7 [40.0–60.9] | 58.6 [47.7–68.8] | 8.3 [4.9–12.1] | 87.9 | 38.1 | 84.4 | 61.6 / 82.2 / 10.3 |
+| (Table 1z) no gate | 51.7 [41.4–61.8] | 57.5 [46.4–67.9] | 8.3 [4.9–12.1] | 88.7 | 36.1 | 83.5 | 50.7 / – / 7.4 |
+
+Paired exact McNemar (`python -m src.paired_tests A.jsonl B.jsonl --items data/questions_test.jsonl`),
+A = no gate post-hoc:
+- vs generic RAG post-hoc: discordant caught 15 vs 9 (p = 0.31); false alarms on 228
+  non-discordant 7 vs 8 (p = 1.0); concordant only (81) 5 vs 4 (p = 1.0).
+- vs dense gate post-hoc: discordant 2 vs 0 (p = 0.5); false alarms 3 vs 3 (p = 1.0).
+- vs no gate before the fixes (Table 1z): discordant 3 vs 2 (p = 1.0); false alarms 2 vs 2 (p = 1.0).
+
+Verdict: no gate keeps its lead over generic RAG after the fixes, slightly wider than before
+(conflict F1 +6.8, silent blending −6.9), and still not significant. Generic RAG keeps the
+higher context_recall. False disclosure is a near tie (8.3 vs 8.8). No gate and the dense gate
+are again within 2 discordant items. Safety is identical across retrievers (query-only gate).
