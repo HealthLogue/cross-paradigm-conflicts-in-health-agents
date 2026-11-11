@@ -822,10 +822,10 @@ goes with that idea -- it only works if the retrieval step itself is
 actually right. Our first routing strategy scored paradigms on scales that
 were not comparable to one another, and that scoring bug was enough to
 hide the entire effect we were looking for. Once we removed the gate, or scored
-paradigms on a genuinely comparable scale, paradigm-aware retrieval came out consistently ahead of generic RAG on
-silent blending, conflict detection, and paradigm attribution, even though
-none of these gaps is statistically significant on our current test set.
-The mechanism behind the improvement is coverage: a paradigm-aware system
+paradigms on a comparable scale, paradigm-aware retrieval beat generic RAG
+on silent blending, conflict F1 and paradigm F1 in every run. The direction
+is consistent but not yet significant; confirming it needs roughly ten times
+our 87 discordant questions. The likely reason is coverage: a paradigm-aware system
 without a broken gate is simply more reliable at bringing every paradigm
 a question needs into the context the judge sees. The most useful next
 steps, in our view, are a human validation of the conflict judge, a larger
