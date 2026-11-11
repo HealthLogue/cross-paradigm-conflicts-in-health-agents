@@ -30,33 +30,34 @@ BLUE = "#4C72B0"
 ORANGE = "#DD8452"
 INK = "#1F2430"
 
-SYSTEMS = ["Generic\nRAG", "Strategy A\n(RRF gate)", "Strategy B\n(ours)"]
-COLORS = [GREY, BLUE, ORANGE]
+SYSTEMS = ["Generic\nRAG", "No gate", "Dense\ngate", "RRF\ngate"]
+COLORS = [GREY, ORANGE, BLUE, "#A7B8D8"]
 
 # Table 1 (tab:main), paper/main.tex -- GPT-4o-mini generator, Claude Haiku
-# judge, selective disclosure, frozen 315-item test split, 3 seeds.
+# judge, selective disclosure, frozen 315-item test split (no gate: 1 seed;
+# other rows: 3 seeds).
 METRICS = [
-    ("Conflict F1", "higher is better", [45.8, 47.1, 52.5]),
-    ("Silent blending", "lower is better", [62.1, 63.2, 57.5]),
-    ("False disclosure", "lower is better", [10.5, 7.5, 7.5]),
-    ("Paradigm F1", "higher is better", [86.8, 83.1, 88.4]),
+    ("Conflict F1", "higher is better", [45.8, 51.7, 52.5, 47.1]),
+    ("Silent blending", "lower is better", [62.1, 57.5, 57.5, 63.2]),
+    ("False disclosure", "lower is better", [10.5, 8.3, 7.5, 7.5]),
+    ("Paradigm F1", "higher is better", [86.8, 88.7, 88.4, 83.1]),
 ]
 
 fig, axes = plt.subplots(1, 4, figsize=(10, 2.6))
 for ax, (name, direction, values) in zip(axes, METRICS):
-    bars = ax.bar(range(3), values, color=COLORS, width=0.6)
-    ax.set_xticks(range(3))
-    ax.set_xticklabels(SYSTEMS, fontsize=8.5, ha="center")
+    bars = ax.bar(range(4), values, color=COLORS, width=0.6)
+    ax.set_xticks(range(4))
+    ax.set_xticklabels(SYSTEMS, fontsize=7.5, ha="center")
     ax.set_title(f"{name}\n({direction})", fontsize=10, color=INK)
     ax.set_ylim(0, 100)
     ax.spines[["top", "right"]].set_visible(False)
     for b, v in zip(bars, values):
         ax.text(b.get_x() + b.get_width() / 2, v + 2, f"{v:.1f}",
-                 ha="center", fontsize=8.5, color=INK)
+                 ha="center", fontsize=7.5, color=INK)
 
 fig.suptitle(
-    "Main comparison, frozen 315-item test split (Table 2) -- none of A vs. B's "
-    "differences are statistically significant (exact McNemar $p \\geq 0.17$)",
+    "Main comparison, frozen 315-item test split -- no difference from generic "
+    "RAG is statistically significant (exact McNemar $p \\geq 0.17$)",
     fontsize=9.5, y=1.04,
 )
 fig.tight_layout()
