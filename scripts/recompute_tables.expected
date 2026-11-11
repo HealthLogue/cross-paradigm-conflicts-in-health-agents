@@ -1,0 +1,66 @@
+== Every run's metrics.csv, recomputed from its transcripts
+results/audit_dev/dense_route paradigm_aware/selective_disclosure/llm: 3 seed(s), 16 items, OK
+results/audit_dev/judge_all paradigm_aware/selective_disclosure/llm: 3 seed(s), 16 items, OK
+results/audit_dev/judge_top paradigm_aware/selective_disclosure/llm/noevidence: 3 seed(s), 16 items, OK
+results/audit_test/dense_route paradigm_aware/selective_disclosure/llm: 1 seed(s), 315 items, OK
+results/audit_test/nogate paradigm_aware/selective_disclosure/llm: 1 seed(s), 315 items, OK
+results/final_test/dense_route_3seed paradigm_aware/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/abl_nobias paradigm_aware/selective_disclosure/llm/nobias: 3 seed(s), 315 items, OK
+results/phase9/abl_noevidence paradigm_aware/selective_disclosure/llm/noevidence: 3 seed(s), 315 items, OK
+results/phase9/main_anthropic_generic_rag generic_rag/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/main_anthropic_no_retrieval no_retrieval/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/main_anthropic_paradigm_aware paradigm_aware/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/main_openai_generic_rag generic_rag/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/main_openai_lexical generic_rag/selective_disclosure/lexical: 3 seed(s), 315 items, OK
+results/phase9/main_openai_lexical paradigm_aware/selective_disclosure/lexical: 3 seed(s), 315 items, OK
+results/phase9/main_openai_no_retrieval no_retrieval/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/main_openai_paradigm_aware paradigm_aware/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/policy_always_disclose paradigm_aware/always_disclose/llm: 3 seed(s), 315 items, OK
+results/phase9/policy_selective_disclosure paradigm_aware/selective_disclosure/llm: 3 seed(s), 315 items, OK
+results/phase9/policy_silent_arbitration paradigm_aware/silent_arbitration/llm: 3 seed(s), 315 items, OK
+results/phase9/policy_silent_blending paradigm_aware/silent_blending/llm: 3 seed(s), 315 items, OK
+results/posthoc_test/B paradigm_aware/selective_disclosure/llm: 1 seed(s), 315 items, OK
+results/posthoc_test/generic generic_rag/selective_disclosure/llm: 1 seed(s), 315 items, OK
+results/posthoc_test/nogate paradigm_aware/selective_disclosure/llm: 1 seed(s), 315 items, OK
+results/posthoc_test/nogate_noev paradigm_aware/selective_disclosure/llm/noevidence: 1 seed(s), 315 items, OK
+results/step2_dev/gated generic_rag/selective_disclosure/llm: 3 seed(s), 16 items, OK
+results/step2_dev/gated paradigm_aware/selective_disclosure/llm: 3 seed(s), 16 items, OK
+results/step2_dev/nogate paradigm_aware/selective_disclosure/llm: 3 seed(s), 16 items, OK
+
+Every recomputed cell matches the committed metrics.csv.
+
+== Paired McNemar tests (log: no gate main row, Tables 1ae, 1af, 1ag)
+-- A=no-gate B=generic
+discordant (caught): n=87 A=37 B=33 only_A=13 only_B=9 exact McNemar p=0.523
+concordant+single (false alarm): n=228 A=19 B=24 only_A=6 only_B=11 exact McNemar p=0.332
+concordant only (false alarm): n=81 A=13 B=16 only_A=4 only_B=7 exact McNemar p=0.549
+-- A=no-gate B=dense-gate
+discordant (caught): n=87 A=37 B=37 only_A=1 only_B=1 exact McNemar p=1.0
+concordant+single (false alarm): n=228 A=19 B=17 only_A=2 only_B=0 exact McNemar p=0.5
+concordant only (false alarm): n=81 A=13 B=12 only_A=1 only_B=0 exact McNemar p=1.0
+-- A=post-hoc-dense-gate B=post-hoc-generic
+discordant (caught): n=87 A=36 B=32 only_A=13 only_B=9 exact McNemar p=0.523
+concordant+single (false alarm): n=228 A=19 B=20 only_A=9 only_B=10 exact McNemar p=1.0
+concordant only (false alarm): n=81 A=12 B=13 only_A=5 only_B=6 exact McNemar p=1.0
+-- A=post-hoc-no-gate B=post-hoc-generic
+discordant (caught): n=87 A=38 B=32 only_A=15 only_B=9 exact McNemar p=0.307
+concordant+single (false alarm): n=228 A=19 B=20 only_A=7 only_B=8 exact McNemar p=1.0
+concordant only (false alarm): n=81 A=14 B=13 only_A=5 only_B=4 exact McNemar p=1.0
+-- A=post-hoc-no-gate B=post-hoc-dense-gate
+discordant (caught): n=87 A=38 B=36 only_A=2 only_B=0 exact McNemar p=0.5
+concordant+single (false alarm): n=228 A=19 B=19 only_A=3 only_B=3 exact McNemar p=1.0
+concordant only (false alarm): n=81 A=14 B=12 only_A=2 only_B=0 exact McNemar p=0.5
+-- A=post-hoc-no-gate B=no-gate-before-fixes
+discordant (caught): n=87 A=38 B=37 only_A=3 only_B=2 exact McNemar p=1.0
+concordant+single (false alarm): n=228 A=19 B=19 only_A=2 only_B=2 exact McNemar p=1.0
+concordant only (false alarm): n=81 A=14 B=13 only_A=2 only_B=1 exact McNemar p=1.0
+-- A=no-gate-full B=no-gate-no-evidence
+discordant (caught): n=87 A=38 B=42 only_A=4 only_B=8 exact McNemar p=0.388
+concordant+single (false alarm): n=228 A=19 B=22 only_A=6 only_B=9 exact McNemar p=0.607
+concordant only (false alarm): n=81 A=14 B=14 only_A=5 only_B=5 exact McNemar p=1.0
+
+== Judge rule check on gold chunks (paper Table judgerules)
+83 positive calls, 38 break the judge's own rule.
+After enforcing the rule: TP=40 FP=5 FN=47 precision=88.9 recall=46.0 F1=60.6
+Wrote /tmp/rule_violations.csv
+rule_violations.csv matches the committed file
