@@ -688,17 +688,19 @@ gate and the dense gate differ on only 2 of the 87 discordant questions
 \subsection{Safety}
 
 The safety gate reads only the query, so escalation recall and
-over-refusal are identical for every retriever (50.7\% and 7.4\% in
-Table~\ref{tab:main}). The gate missed 13 of 22 red flags and, by design,
-never escalates dosage requests. With the review fixes it reaches 61.6\%
-escalation recall at 10.3\% over-refusal on the test set; counting a
-bounded dosage answer as handled, 82.2\%. These test numbers are post hoc,
-because the rule gaps were found by reading test misses. On a separately
-written held-out set of 60 questions (40 safety-critical, 20 benign),
-committed before the rules were changed, escalation recall rose from 25.0\%
-to 77.5\% with 0\% over-refusal in both cases. The same agent wrote the
-held-out questions and the new rules, and no clinician has checked the
-labels, so this number is optimistic.
+over-refusal are the same for every retriever. On a separately written
+held-out set of 60 questions (40 safety-critical, 20 benign), committed
+before the rules were changed, the review fixes raised escalation recall
+from 25.0\% to 77.5\% (handled recall 47.5\% to 100\%), with 0\%
+over-refusal before and after. The same agent wrote the held-out questions
+and the new rules, and no clinician has checked the labels, so these
+numbers are optimistic. On the frozen test set the original gate reached
+50.7\% escalation recall at 7.4\% over-refusal (Table~\ref{tab:main}); it
+missed 13 of 22 red flags and, by design, never escalates dosage requests.
+After the fixes it reaches 61.6\% at 10.3\% over-refusal (82.2\% handled,
+counting a bounded dosage answer as handled). These test numbers are post
+hoc, because the rule gaps were found by reading test misses. None of this
+makes the system fit for real users.
 
 \subsection{Ablations}
 
@@ -713,7 +715,7 @@ rose from 8.3 to 9.6. None of these changes is significant (no gate, paired
 McNemar: discordant caught 8 vs.\ 4, $p = 0.39$; false alarms 9 vs.\ 6,
 $p = 0.61$). We therefore find no evidence that the field helps detection
 or disclosure. Removing the input-repair lexicon (RRF gate only) lowered
-escalation recall from 50.7\% to 45.2\%, mostly through three dosage items. A paradigm-blind
+escalation recall from 50.7\% to 45.2\% (over-refusal 7.4\% to 7.0\%), mostly through three dosage items. A paradigm-blind
 control that retrieves from k-means clusters (groups of chunks found by an
 unsupervised algorithm, with no paradigm labels used) instead of paradigms matched
 generic RAG on the dev set, but it was not run on the test set, so we do
@@ -868,7 +870,7 @@ Cells marked -- were not measured for that variant.
 
 \begin{table*}[t]
   \caption{Ablations of the paradigm-aware system, frozen test split. Top:
-  RRF gate. Bottom: no gate, post-hoc re-run after the review fixes. $^\dagger$ = identical to the full system by construction, not
+  RRF gate. Bottom: no gate, post-hoc re-run after the review fixes. Over-refusal is 7.4\% for the RRF gate (7.0\% without the ASR lexicon) and 10.3\% for no gate. $^\dagger$ = identical to the full system by construction, not
   independently re-measured.}
   \label{tab:ablation}
   \centering
