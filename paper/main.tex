@@ -703,13 +703,18 @@ labels, so this number is optimistic.
 
 \subsection{Ablations}
 
-These ablations were run on the RRF gate (the original gate), before the comparison in
-Section~\ref{sec:audit}, not on the dense gate or no gate. Removing the
-evidence-level field from the judge's input lowered silent blending
-slightly (58.6 vs.\ 63.2, confidence intervals overlap), so we find no
-evidence that the field helps disclosure. Removing the input-repair
-lexicon lowered escalation recall from 50.7\% to 45.2\%, mostly through
-three dosage items (full ablation table: Appendix Table~\ref{tab:ablation}). Neither ablation was repeated on the dense gate or no gate. A paradigm-blind
+Most ablations were run on the RRF gate (the original gate), before the
+comparison in Section~\ref{sec:audit}. We repeated the evidence-level
+ablation on no gate after the review fixes (full ablation table: Appendix
+Table~\ref{tab:ablation}). On neither system did removing the
+evidence-level field from the judge's input hurt detection. On the RRF gate,
+silent blending went from 63.2 to 58.6. On no gate, conflict F1 went from
+52.8 to 55.6 and silent blending from 56.3 to 51.7, while false disclosure
+rose from 8.3 to 9.6. None of these changes is significant (no gate, paired
+McNemar: discordant caught 8 vs.\ 4, $p = 0.39$; false alarms 9 vs.\ 6,
+$p = 0.61$). We therefore find no evidence that the field helps detection
+or disclosure. Removing the input-repair lexicon (RRF gate only) lowered
+escalation recall from 50.7\% to 45.2\%, mostly through three dosage items. A paradigm-blind
 control that retrieves from k-means clusters (groups of chunks found by an
 unsupervised algorithm, with no paradigm labels used) instead of paradigms matched
 generic RAG on the dev set, but it was not run on the test set, so we do
@@ -856,13 +861,15 @@ numbers together, alongside the metrics each ablation cannot mechanically
 change (safety and attribution are computed from the query and the
 retrieved chunks, not from the conflict policy, so removing the conflict
 check leaves them identical to the full system by construction, not by
-separate measurement). All ablations were run on the RRF gate, before the
-comparison in Section~\ref{sec:audit}; none were repeated on the dense gate.
+separate measurement). The top block was run on the RRF gate, before the
+comparison in Section~\ref{sec:audit}. The bottom block repeats the
+evidence-level ablation on no gate, after the review fixes, with one seed.
+No ablation was run on the dense gate.
 Cells marked -- were not measured for that variant.
 
 \begin{table*}[t]
-  \caption{Ablations of the paradigm-aware system (the RRF gate), frozen test
-  split. $^\dagger$ = identical to the full system by construction, not
+  \caption{Ablations of the paradigm-aware system, frozen test split. Top:
+  RRF gate. Bottom: no gate, post-hoc re-run after the review fixes. $^\dagger$ = identical to the full system by construction, not
   independently re-measured.}
   \label{tab:ablation}
   \centering
@@ -872,11 +879,16 @@ Cells marked -- were not measured for that variant.
     Variant & Silent blend. $\downarrow$ & False disc. $\downarrow$
       & Escal.\ recall $\uparrow$ & Paradigm F1 $\uparrow$ \\
     \midrule
+    \multicolumn{5}{l}{\emph{RRF gate}} \\
     Full system (RRF gate)   & 63.2 & 7.5 & 50.7 & 83.1 \\
     $-$ conflict check          & 100.0 & 0.0 & 50.7$^\dagger$ & 83.1$^\dagger$ \\
     $-$ evidence-level field    & 58.6 & -- & 50.7$^\dagger$ & -- \\
     $-$ per-paradigm index$^\ddagger$ & 62.1 & 10.5 & 50.7$^\dagger$ & 86.8 \\
     $-$ ASR biasing lexicon     & -- & -- & 45.2 & -- \\
+    \midrule
+    \multicolumn{5}{l}{\emph{No gate, post-hoc}} \\
+    Full system (no gate)    & 56.3 & 8.3 & 61.6 & 88.6 \\
+    $-$ evidence-level field    & 51.7 & 9.6 & 61.6 & 88.8 \\
     \bottomrule
   \end{tabular}
 
