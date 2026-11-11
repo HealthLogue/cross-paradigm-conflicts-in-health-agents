@@ -579,13 +579,10 @@ dropped needed paradigms, which says nothing against paradigm-awareness.
 
 \subsection{Conflict-handling policies}
 
-The comparison in this subsection was run earlier in the project, before
-the routing comparison in Section~\ref{sec:audit}, so it uses the RRF gate
-rather than the dense gate. That turns out not to matter here:
-the question this table answers is not ``which routing strategy is
-better,'' but ``given a fixed conflict judge, how should its decision be
-turned into user-facing behavior,'' and that question does not depend on
-which retriever fed the judge in the first place.
+This comparison was run on the RRF gate, before the main comparison in
+Section~\ref{sec:audit}, and was not repeated on no gate. The policies only
+change how the judge's decision is shown, so the table shows how they
+behave relative to each other; its absolute numbers belong to the RRF gate.
 
 \begin{table*}[t]
   \caption{Conflict-handling policies on top of the same judge decisions
