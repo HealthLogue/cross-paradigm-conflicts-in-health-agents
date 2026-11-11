@@ -39,9 +39,9 @@ models/
 *.pt
 *.safetensors
 
-# Results: metrics.csv is committed (it is what the paper tables cite);
-# per-item transcripts are regenerable from a logged run, so not committed.
-results/**/transcripts_*.jsonl
+# Results: metrics.csv, per-item transcripts and the judge/NLI caches are
+# committed so every paper table can be recomputed without API calls
+# (results/RELEASE_MANIFEST.md).
 results/figs/*.png
 results/figs/*.pdf
 
