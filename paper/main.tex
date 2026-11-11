@@ -301,14 +301,12 @@ used.
 \begin{figure*}[t]
   \centering
   \resizebox{\linewidth}{!}{\input{figures/fig1_architecture}}
-  \caption{Target architecture. The voice components (ASR, text-to-speech)
-  are shown for completeness but are not evaluated in this paper; see
-  Section~\ref{sec:limitations}.}
+  \caption{The pipeline we evaluate. Every box is code that ran in the
+  reported experiments; there is no audio stage.}
   \label{fig:method}
 \end{figure*}
 
-The pipeline we run and report on is the text-only path through
-the middle of this diagram: a written query (or written spoken-style
+The pipeline (Figure~\ref{fig:method}): a written query (or written spoken-style
 variant) goes through lexicon repair, per-paradigm retrieval, grounded
 generation with citations, the conflict check and disclosure, and finally
 the safety gate.
