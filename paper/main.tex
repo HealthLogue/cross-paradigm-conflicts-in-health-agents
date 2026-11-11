@@ -470,7 +470,7 @@ whether to keep or drop each paradigm's retrieved chunks: it keeps a
 paradigm only if the top RRF score of its index clears an absolute floor
 and sits within a relative margin of the best paradigm's score, with both
 thresholds chosen on the dev set. When we ran this on the frozen test set,
-the RRF gate came out tied with generic RAG (Table~\ref{tab:main}, row 2).
+the RRF gate came out tied with generic RAG (Table~\ref{tab:main}, last row).
 A tie was not what we expected going in, so rather than simply report it,
 we went looking for why -- using only retrieval-level computation, with no
 new model calls and no re-reading of any generated answer.
@@ -532,8 +532,10 @@ pre-registered finding.
 
 \begin{table*}[t]
   \caption{Main comparison on the frozen 315-item test split. Brackets are
-  95\% bootstrap CIs. FD = false disclosure; Ctx = context recall. Safety
-  (escalation recall 50.7, over-refusal 7.4) is identical across rows.}
+  95\% bootstrap CIs. FD = false disclosure; Ctx = context recall. No gate
+  is one seed; the other rows are three seeds, and their conflict decisions
+  were identical across seeds. Safety (escalation recall 50.7, over-refusal
+  7.4) is identical across rows.}
   \label{tab:main}
   \centering
   \footnotesize
@@ -543,8 +545,10 @@ pre-registered finding.
       & Paradigm F1 $\uparrow$ & Ctx $\uparrow$ \\
     \midrule
     Generic RAG & 45.8 {\scriptsize[35.7, 55.8]} & 62.1 {\scriptsize[51.2, 72.0]} & 10.5 {\scriptsize[6.8, 14.5]} & 86.8 & \textbf{89.5} \\
-    Paradigm-aware, RRF gate & 47.1 {\scriptsize[36.1, 57.3]} & 63.2 {\scriptsize[52.8, 73.1]} & 7.5 {\scriptsize[4.1, 11.1]} & 83.1 & 79.0 \\
-    Paradigm-aware, dense gate (post hoc) & \textbf{52.5} {\scriptsize[41.7, 62.3]} & \textbf{57.5} {\scriptsize[46.3, 68.0]} & \textbf{7.5} {\scriptsize[4.2, 11.2]} & \textbf{88.4} & 84.1 \\
+    Paradigm-aware, no gate & 51.7 {\scriptsize[41.4, 61.8]} & \textbf{57.5} {\scriptsize[46.4, 67.9]} & 8.3 {\scriptsize[4.9, 12.1]} & \textbf{88.7} & 83.5 \\
+    \midrule
+    Paradigm-aware, dense gate (post hoc) & \textbf{52.5} {\scriptsize[41.7, 62.3]} & \textbf{57.5} {\scriptsize[46.3, 68.0]} & \textbf{7.5} {\scriptsize[4.2, 11.2]} & 88.4 & 84.1 \\
+    Paradigm-aware, RRF gate & 47.1 {\scriptsize[36.1, 57.3]} & 63.2 {\scriptsize[52.8, 73.1]} & \textbf{7.5} {\scriptsize[4.1, 11.1]} & 83.1 & 79.0 \\
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -558,20 +562,26 @@ pre-registered finding.
   \label{fig:results}
 \end{figure*}
 
-Table~\ref{tab:main} gives the main result. With the dense gate, paradigm-aware
-retrieval comes out ahead of generic RAG on every metric we report: conflict
-F1 is up by 6.7 points, silent blending is down by 4.6 points, false
-disclosure is down by 3.0 points, and paradigm F1 is up by 1.6 points.
-Citation precision is essentially a wash between the two (37.3 vs.\ 36.3).
+Table~\ref{tab:main} gives the main result. Plain paradigm-aware retrieval,
+with no gate at all, comes out ahead of generic RAG on every conflict
+metric: conflict F1 is up by 5.9 points (51.7 vs.\ 45.8), silent blending
+is down by 4.6 points (57.5 vs.\ 62.1), false disclosure is down by 2.2
+points (8.3 vs.\ 10.5), and paradigm F1 is up by 1.9 points (88.7 vs.\
+86.8). The dense gate lands in the same place. Citation precision is about
+the same in every row (36.1 to 37.6).
 
 That said, none of these differences is statistically significant, and we
 want to be upfront about that rather than let the table speak for itself.
-On the 87 discordant items, the dense gate discloses 12 disagreements that
-generic RAG misses, while generic RAG discloses 8 that the dense gate misses
-(exact McNemar $p = 0.50$) -- not a meaningful gap. On the 228
-non-discordant items, generic RAG raises 13 false alarms that the dense gate
-avoids, while the dense gate raises 6 that generic RAG avoids ($p = 0.17$).
-The dense gate against the RRF gate on the discordant items comes out 8 vs.\ 3
+On the 87 discordant items, no gate discloses 13 disagreements that
+generic RAG misses, while generic RAG discloses 9 that no gate misses
+(exact McNemar $p = 0.52$). On the 228 non-discordant items, generic RAG
+raises 11 false alarms that no gate avoids, while no gate raises 6 that
+generic RAG avoids ($p = 0.33$). The dense gate against generic RAG gives a
+similar picture: 12 vs.\ 8 on discordant items ($p = 0.50$) and 13 vs.\ 6
+false alarms ($p = 0.17$). No gate and the dense gate differ on only 2 of
+the 87 discordant items (1 each way, $p = 1.0$) and 2 of the 228 others
+($p = 0.5$), so the dense gate adds almost nothing over no gate. The dense
+gate against the RRF gate on the discordant items comes out 8 vs.\ 3
 ($p = 0.23$). In every one of these comparisons the confidence intervals
 overlap. By our estimate, detecting a gap this size at conventional
 statistical power would require roughly ten times as many discordant
@@ -579,15 +589,16 @@ items as we have.
 
 If the gain is not statistically confirmed, where does it come from?
 Interestingly, not from retrieving more of the right chunks: generic RAG
-actually finds a gold chunk more often than the dense gate does (context
-recall of 89.5 vs.\ 84.1 overall, and 94.3 vs.\ 89.7 on the discordant
-items specifically). The dense gate's advantage instead comes from coverage --
-it brings every paradigm a question needs in front of the judge on all 87
-of the 87 discordant items, compared with only 73 for generic RAG. This
+actually finds a gold chunk more often than no gate or the dense gate
+(context recall of 89.5 vs.\ 83.5 and 84.1 overall, and 94.3 vs.\ 89.7 on
+the discordant items specifically). The paradigm-aware advantage instead
+comes from coverage -- both no gate and the dense gate bring every paradigm
+a question needs in front of the judge on all 87 of the 87 discordant
+items, compared with only 73 for generic RAG. This
 matters because a conflict can never be disclosed if one side of it was
 never retrieved in the first place; bringing both sides into view, even
-imperfectly, is exactly what the dense gate does more reliably than generic
-RAG.
+imperfectly, is exactly what paradigm-aware retrieval does more reliably
+than generic RAG.
 
 It is also worth being precise about what caused the RRF gate's tie, because
 it is not evidence against paradigm-awareness as an idea. The RRF gate had
@@ -595,7 +606,8 @@ lower paradigm F1 and lower context recall than generic RAG, which lines
 up with the needed paradigms its gate was dropping. Changing only the
 scoring rule and the slot budget -- keeping the same judge and the same
 generator throughout -- was enough to move paradigm-aware retrieval from
-behind generic RAG on silent blending to ahead of it.
+behind generic RAG on silent blending to ahead of it. Removing the gate
+altogether does the same.
 
 \subsection{Conflict-handling policies}
 
@@ -663,14 +675,14 @@ result; this re-run is a robustness check on top of it, not a replacement.
       & Paradigm F1 $\uparrow$ & Ctx $\uparrow$ \\
     \midrule
     Generic RAG & 46.0 & 63.2 & 8.8 & 85.5 & \textbf{90.2} \\
-    Paradigm-aware, B & \textbf{50.7} & \textbf{58.6} & \textbf{8.3} & \textbf{87.9} & 84.4 \\
+    Paradigm-aware, dense gate & \textbf{50.7} & \textbf{58.6} & \textbf{8.3} & \textbf{87.9} & 84.4 \\
     \bottomrule
   \end{tabular}
 \end{table*}
 
 The direction holds on every conflict metric, but the false-disclosure gap
 nearly closes (8.3 vs.\ 8.8), so we do not claim fewer false alarms as an
-advantage of B. Paired tests: discordant 13 vs.\ 9 ($p = 0.52$);
+advantage of the dense gate. Paired tests: discordant 13 vs.\ 9 ($p = 0.52$);
 non-discordant false alarms 9 vs.\ 10 ($p = 1.0$).
 
 \subsection{Safety}
@@ -691,12 +703,12 @@ labels, so this number is optimistic.
 \subsection{Ablations}
 
 These ablations were run on the RRF gate (the original gate), before the comparison in
-Section~\ref{sec:audit}, not on the fixed gate B. Removing the
+Section~\ref{sec:audit}, not on the dense gate or no gate. Removing the
 evidence-level field from the judge's input lowered silent blending
 slightly (58.6 vs.\ 63.2, confidence intervals overlap), so we find no
 evidence that the field helps disclosure. Removing the input-repair
 lexicon lowered escalation recall from 50.7\% to 45.2\%, mostly through
-three dosage items (full ablation table: Appendix Table~\ref{tab:ablation}). Neither ablation was repeated on B. A paradigm-blind
+three dosage items (full ablation table: Appendix Table~\ref{tab:ablation}). Neither ablation was repeated on the dense gate or no gate. A paradigm-blind
 control that retrieves from k-means clusters (groups of chunks found by an
 unsupervised algorithm, with no paradigm labels used) instead of paradigms matched
 generic RAG on the dev set, but it was not run on the test set, so we do

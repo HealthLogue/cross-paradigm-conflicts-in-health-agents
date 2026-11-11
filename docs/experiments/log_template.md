@@ -1687,3 +1687,17 @@ The paper now uses these names; the log keeps its older ones. Watch out: "A" in 
 | dense gate | Option B / Strategy B, Tables 1y/1z/1ac/1ae | `configs/api_openai_denseroute.yaml` |
 
 Timeline: the RRF gate's first test result is `d963abd` (2026-11-05). The no-gate config was added in `21c9a8c` (2026-11-06), after that result, and was not changed before its test run. It has no tuned threshold.
+
+### No gate as the main paradigm-aware row: paired tests (2026-11-11, Vizuara review V13)
+
+No new runs. Seed 0 transcripts; `G` = `results/phase9/main_openai_generic_rag/transcripts_generic_rag__selective_disclosure__llm__seed0.jsonl`, `N` = `results/audit_test/nogate/transcripts_paradigm_aware__selective_disclosure__llm.jsonl`, `D` = `results/final_test/dense_route_3seed/transcripts_paradigm_aware__selective_disclosure__llm__seed0.jsonl`.
+
+    python -m src.paired_tests N G --items data/questions_test.jsonl
+    python -m src.paired_tests N D --items data/questions_test.jsonl
+
+| Pair (A vs B) | Discordant caught, only A / only B, p | False alarms on 228, only A / only B, p |
+|---|---|---|
+| no gate vs generic RAG | 13 / 9, p = 0.523 | 6 / 11, p = 0.332 |
+| no gate vs dense gate | 1 / 1, p = 1.0 | 2 / 0, p = 0.5 |
+
+No-gate CIs in paper Table 1 come from `results/audit_test/nogate/metrics.csv`; context recall 83.5 from Table 1ab; all needed paradigms on 87/87 discordant from Table 1x. No gate is 1 seed; the other Table 1 rows are 3 seeds.
