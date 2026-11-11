@@ -121,19 +121,19 @@ of whether to tell the user that the sources disagreed. We call this design
 principle \emph{paradigm-aware grounding}. The specific failure it is meant
 to prevent is what we call \emph{silent blending}: answering a question on
 which the paradigms disagree without ever telling the user that they do.
+The system is a small agent in a clinical information workflow: it
+retrieves per paradigm, checks for disagreement, discloses it, and refers
+red-flag, interaction and pregnancy questions to a clinician. It takes no
+other action.
 
-One natural objection is worth addressing immediately: could a single
-merged index, combined with a prompt that simply asks the model to flag
-disagreement, do the job just as well, without the added complexity of
-separate per-paradigm indexes and a routing gate? Our experiments are
-designed to answer exactly this. Every system we compare -- generic RAG
-included -- uses the same conflict-checking judge and the same disclosure
-policy; the one and only thing that differs between generic RAG and our
-paradigm-aware systems is whether retrieval happens over one merged index
-or over separate per-paradigm indexes with explicit provenance tags. So the
-``just prompt it to disclose'' version of this idea is not a hypothetical
-we skip -- it is literally our generic RAG baseline, and the question this
-paper answers is whether paradigm-aware retrieval improves on it.
+One natural objection: could a single merged index, with a prompt that asks
+the model to flag disagreement, do the job just as well, without separate
+per-paradigm indexes and a routing gate? Every system we compare, generic
+RAG included, uses the same conflict judge and the same disclosure policy.
+The only difference is whether retrieval runs over one merged index or over
+separate per-paradigm indexes with provenance tags. So the ``just prompt it
+to disclose'' version is our generic RAG baseline, and the question is
+whether paradigm-aware retrieval improves on it.
 
 This paper reports what happened when we actually tried this, including a
 result that, at first, did not support the idea at all. We include it
@@ -142,8 +142,7 @@ the final numbers, and because the same mistake is easy for any team
 building a per-paradigm retriever to repeat. Our first attempt at a
 paradigm-aware routing rule -- we call it the RRF gate, and it gates each
 paradigm's retrieved passages using an RRF (reciprocal rank fusion) score --
-came out tied with generic RAG on our frozen test set. That was not the
-result we expected, so before concluding anything we went looking for why.
+came out tied with generic RAG on our frozen test set. We looked for why.
 It turned out the tie came from the gate, not from the idea of tracking
 paradigm identity: the gate compared retrieval scores from separate
 per-paradigm indexes, and those scores are not on a common scale. With the
