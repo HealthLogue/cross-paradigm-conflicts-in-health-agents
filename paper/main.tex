@@ -746,6 +746,11 @@ not use it as evidence either way.
   model with better coverage of transliterated Indic-language terms, is
   important follow-up work before relying on Strategy B's gate for
   Ayurveda in particular.
+\item \textbf{The development set is small.} Every choice that was tuned
+  -- the judge prompt, the RRF gate's thresholds, and Strategy B's 0.55
+  margin -- was picked on 16 development items, only 7 of them discordant.
+  Choices fitted to so few items may not carry over to new questions, and
+  none of them was tuned on the test set.
 \item \textbf{We tested one generator and one judge.} All results use
   GPT-4o-mini as the generator with Claude Haiku as the judge. In earlier
   runs where we swapped in Claude Haiku as the generator instead, the
