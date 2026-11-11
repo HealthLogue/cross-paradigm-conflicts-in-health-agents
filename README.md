@@ -42,6 +42,18 @@ in every row — **only retrieval differs**.
 
 Full numbers, ablations and the routing-gate diagnostic are in [`paper/main.tex`](paper/main.tex).
 
+### Reproduce the tables offline
+
+Every run's transcripts and judge/NLI caches are committed (listed with SHA-256 in
+[`results/RELEASE_MANIFEST.md`](results/RELEASE_MANIFEST.md)). This recomputes every
+`metrics.csv`, the paired McNemar tests and the judge-rule table from them, with no API keys
+and no network, and fails if any number differs from
+[`scripts/recompute_tables.expected`](scripts/recompute_tables.expected) (about 5 minutes):
+
+```bash
+./scripts/recompute_tables.sh
+```
+
 ---
 
 ## Known limitations
