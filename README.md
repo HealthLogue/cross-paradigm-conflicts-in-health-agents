@@ -1,4 +1,4 @@
-# Cross-Paradigm Grounded Health Voice Agents with Provenance
+# Silent Blending in Cross-Paradigm Health Agents: Paradigm-Aware Retrieval for Disclosing Disagreement Across Allopathic, Ayurvedic and Fitness Knowledge
 
 **When health paradigms disagree, the agent should say so — not silently pick a side.**
 
