@@ -144,14 +144,14 @@ paradigm-aware routing rule -- we call it the RRF gate, and it gates each
 paradigm's retrieved passages using an RRF (reciprocal rank fusion) score --
 came out tied with generic RAG on our frozen test set. That was not the
 result we expected, so before concluding anything we went looking for why.
-It turned out the tie came from how that particular gate scored paradigms
-against each other, not from any flaw in the underlying idea of tracking
-paradigm identity. Using what we learned, we designed a second gate,
-the dense gate, which gates on dense-embedding cosine similarity instead. With
-the dense gate, the paradigm-aware system comes out ahead of generic RAG on
-every conflict metric we track -- though, as we discuss in detail, the
-margins are small enough that our 87 discordant test items cannot rule out
-chance.
+It turned out the tie came from the gate, not from the idea of tracking
+paradigm identity: the gate compared retrieval scores from separate
+per-paradigm indexes, and those scores are not on a common scale. With the
+gate removed -- plain per-paradigm retrieval with the same six-chunk budget
+as generic RAG -- the paradigm-aware system comes out ahead of generic RAG
+on every conflict metric we track, and a correctly scored gate adds almost
+nothing on top. The margins are small enough that our 87 discordant test
+items cannot rule out chance.
 
 \textbf{Contributions.} In short, this paper contributes:
 \begin{itemize}
@@ -173,12 +173,11 @@ chance.
   paradigm-aware retrieval against generic RAG with paired significance
   tests, always reporting a false-disclosure rate alongside every
   silent-blending rate so the two cannot be read in isolation.
-\item \textbf{An honestly documented negative-then-corrected result.} We
-  describe the routing gate that compared scores that were not actually
-  comparable across paradigms, how we caught it, and what changed once we
-  fixed it. This is an easy mistake to make whenever each paradigm gets its
-  own retrieval index, and we flag it so other teams can check for the same
-  bug in their own systems.
+\item \textbf{A lesson about routing across separate indexes.} Our first
+  routing gate compared retrieval scores across per-paradigm indexes, which
+  are not comparable, and dropped paradigms the question needed. We show
+  how we caught this and that removing the gate fixes it. Any team that gives
+  each paradigm its own index can make the same mistake.
 \end{itemize}
 
 One scope note before we go further: the agent we describe is informational,
@@ -461,7 +460,7 @@ running more seeds would not teach us anything new about them -- any
 seed-to-seed variation we might see would live entirely in the generator's
 phrasing, not in whether a conflict was correctly detected or disclosed.
 
-\section{Comparing two routing strategies}
+\section{Why the first gate failed}
 \label{sec:audit}
 
 Our first paradigm-aware system used a routing strategy we call
@@ -495,37 +494,35 @@ same 0-1 scale for every index -- reached an AUROC of 0.88 on dev. That is
 a real signal, not noise, which told us the fix was to score paradigms
 differently rather than to abandon the idea of gating at all.
 
-That is exactly what \textbf{the dense gate} does: it gates on the maximum
+To check whether a correctly scored gate helps, we built \textbf{the dense
+gate}: it gates on the maximum
 dense cosine per index, with a relative margin of 0.55 chosen on the dev
 set, and shares the six retrieval slots among whichever paradigms it
 keeps (under the RRF gate, each kept paradigm got a fixed two of the six
 slots, so slots belonging to a dropped paradigm were never reused; the dense
 gate lets the kept paradigms use the full budget between them). On the test
-set, the dense gate keeps every needed paradigm on all 87 of the 87 discordant
-items. It is, admittedly, a weak filter in the sense that it also lets
+set, it keeps every needed paradigm on the discordant items, but it is a weak
+filter: it also lets
 through 86\% of paradigms the question did not need, and on 262 of the 315
 test items it ends up giving the generator the same context as having no
-gate at all. In other words, the dense gate is best understood as close to
-ungated retrieval with a shared slot budget, rather than as a sharp
-relevance filter. We also ran a no-gate control, paradigm-aware (no gate):
-per-paradigm retrieval with no routing rule, two slots per paradigm and six
-in total, the same budget as generic RAG. We set it up on
-6~November, after the first test result on 5~November had shown the RRF
-gate tied with generic RAG, and fixed it before its own test run; it has
-no tuned setting. It and the dense gate differ on only two discordant
-items.
+gate at all. Once paradigms are scored correctly, the gate barely filters anything.
 
-One caveat is important enough to repeat here: the dense gate is a post hoc
-fix. Its threshold came from the dev set, and once that threshold was
-chosen, its test-set runs were fixed in advance and never re-tuned --
-that part follows normal practice. But the underlying decision to score by
-dense cosine instead of RRF was made only after test-split diagnostics had
-already revealed that the original gate was broken. That is a form of
-looking at the test set before finalizing the method, even though we never
-touched the generated answers or re-tuned anything after the fact. We
-therefore treat the dense gate's result as exploratory evidence that the
-paradigm-aware idea works when gated correctly, not as a confirmed,
-pre-registered finding.
+Our main paradigm-aware system therefore drops the gate altogether.
+\textbf{Paradigm-aware (no gate)} retrieves from every paradigm's index with
+no routing rule, two slots per paradigm and six in total, the same budget as
+generic RAG. We set it up on 6~November, after the first test result on
+5~November had shown the RRF gate tied with generic RAG, and fixed it before
+its own test run; it has no tuned setting. Section~\ref{sec:results} shows
+that it and the dense gate give almost the same results. The problem was the
+RRF gate's score, not per-paradigm retrieval.
+
+Neither of these two systems was pre-registered. The dense gate is the more
+post hoc of the two: its threshold came from the dev set, but the decision to
+score by dense cosine instead of RRF was made after test-split diagnostics
+showed the RRF gate was broken. No gate has nothing to tune, but we set it up
+after seeing the RRF gate's test result. Neither was re-tuned after its own
+test run, and we never re-read generated answers to choose either. We
+therefore treat both results as exploratory, not as confirmed findings.
 
 \section{Results}
 \label{sec:results}
@@ -742,13 +739,13 @@ not use it as evidence either way.
   were all drafted by LLM workflows and checked by an agent -- not by
   clinicians or Ayurveda scholars. We see this as an important gap to close
   before trusting these numbers as clinical ground truth.
-\item \textbf{The dense gate is post hoc, and its effect is small.} No
-  difference between the dense gate and generic RAG reaches statistical
-  significance, and the dense gate was designed only after looking at test-set
-  diagnostics. Confirming it properly needs a new, independent held-out
-  discordant set.
+\item \textbf{The paradigm-aware results are post hoc, and the effect is
+  small.} No difference from generic RAG reaches statistical significance.
+  No gate was set up after the RRF gate's test result, and the dense gate's
+  scoring rule was chosen after test-set diagnostics. Confirming either
+  properly needs a new, independent held-out discordant set.
 \item \textbf{The dense gate leans on a general-purpose embedding model
-  that was never tuned for Ayurvedic text.} the dense gate scores each
+  that was never tuned for Ayurvedic text.} The dense gate scores each
   paradigm by dense cosine similarity using all-MiniLM-L6-v2, a general
   English sentence embedding model with no exposure to Sanskrit-derived,
   transliterated Ayurvedic terminology during training. If this model
@@ -815,16 +812,15 @@ those knowledge systems disagree. What our results add is a caution that
 goes with that idea -- it only works if the retrieval step itself is
 actually right. Our first routing strategy scored paradigms on scales that
 were not comparable to one another, and that scoring bug was enough to
-hide the entire effect we were looking for. Once we switched to a routing
-strategy that scores paradigms on a genuinely comparable scale,
-paradigm-aware retrieval came out consistently ahead of generic RAG on
+hide the entire effect we were looking for. Once we removed the gate, or scored
+paradigms on a genuinely comparable scale, paradigm-aware retrieval came out consistently ahead of generic RAG on
 silent blending, conflict detection, and paradigm attribution, even though
 none of these gaps is statistically significant on our current test set.
 The mechanism behind the improvement is coverage: a paradigm-aware system
-that is gated correctly is simply more reliable at bringing every paradigm
+without a broken gate is simply more reliable at bringing every paradigm
 a question needs into the context the judge sees. The most useful next
 steps, in our view, are a human validation of the conflict judge, a larger
-held-out set of discordant questions to confirm the dense gate's advantage
+held-out set of discordant questions to confirm the paradigm-aware advantage
 with real statistical power, clinician review of the safety labels, and an
 evaluation that finally includes real speech rather than written
 stand-ins for it.
