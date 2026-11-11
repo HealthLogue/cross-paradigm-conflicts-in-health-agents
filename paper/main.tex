@@ -655,7 +655,7 @@ correct words, turning ``ayurvedic'' into ``ayurved.'' One judge prompt was
 occasionally showing the judge one chunk's text under a different chunk's
 ID. RRF had an implicit, undocumented tie-break rule. And the ``silent
 arbitration'' policy (keep only the strongest-evidence paradigm) had never
-actually been implemented, despite being listed as an option; it now is. We fixed all six issues and re-ran both the dense gate and
+actually been implemented, despite being listed as an option; it now is. We fixed all six issues and re-ran no gate, the dense gate and
 generic RAG once on the same, unchanged test set (Table~\ref{tab:posthoc}).
 We want to be clear that Table~\ref{tab:main} remains the paper's primary
 result; this re-run is a robustness check on top of it, not a replacement.
@@ -672,15 +672,19 @@ result; this re-run is a robustness check on top of it, not a replacement.
       & Paradigm F1 $\uparrow$ & Ctx $\uparrow$ \\
     \midrule
     Generic RAG & 46.0 & 63.2 & 8.8 & 85.5 & \textbf{90.2} \\
-    Paradigm-aware, dense gate & \textbf{50.7} & \textbf{58.6} & \textbf{8.3} & \textbf{87.9} & 84.4 \\
+    Paradigm-aware, no gate & \textbf{52.8} & \textbf{56.3} & \textbf{8.3} & \textbf{88.6} & 83.5 \\
+    Paradigm-aware, dense gate & 50.7 & 58.6 & \textbf{8.3} & 87.9 & 84.4 \\
     \bottomrule
   \end{tabular}
 \end{table*}
 
-The direction holds on every conflict metric, but the false-disclosure gap
-nearly closes (8.3 vs.\ 8.8), so we do not claim fewer false alarms as an
-advantage of the dense gate. Paired tests: discordant 13 vs.\ 9 ($p = 0.52$);
-non-discordant false alarms 9 vs.\ 10 ($p = 1.0$).
+The direction holds on every conflict metric. No gate is again ahead of
+generic RAG: conflict F1 52.8 vs.\ 46.0 and silent blending 56.3 vs.\ 63.2.
+Paired tests: discordant caught 15 vs.\ 9 ($p = 0.31$); non-discordant
+false alarms 7 vs.\ 8 ($p = 1.0$). The false-disclosure gap nearly closes
+(8.3 vs.\ 8.8), so we do not claim fewer false alarms as an advantage. No
+gate and the dense gate differ on only 2 of the 87 discordant questions
+($p = 0.5$), so the gate still adds nothing measurable.
 
 \subsection{Safety}
 
