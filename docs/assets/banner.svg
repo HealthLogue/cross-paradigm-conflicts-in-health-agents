@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Silent Blending in Cross-Paradigm Health Agents">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b2a3c"/>
+      <stop offset="1" stop-color="#14524f"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#cfe3e0"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="360" rx="18" fill="url(#bg)"/>
+  <g font-family="Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="64" y="128" font-size="58" font-weight="700" fill="#ffffff">Silent Blending</text>
+    <text x="64" y="176" font-size="26" fill="#cfe3e0">in Cross-Paradigm Health Agents</text>
+    <text x="64" y="236" font-size="19" fill="#9fc4bf">Paradigm-aware retrieval for disclosing disagreement</text>
+    <text x="64" y="264" font-size="19" fill="#9fc4bf">across allopathic, Ayurvedic and fitness knowledge</text>
+    <text x="64" y="318" font-size="16" fill="#7fa9a4" font-style="italic">When health paradigms disagree, the agent should say so.</text>
+
+    <g font-size="18" font-weight="600" text-anchor="middle">
+      <rect x="720" y="62" width="200" height="50" rx="25" fill="#3b82c4"/>
+      <text x="820" y="93" fill="#ffffff">Allopathic</text>
+      <rect x="720" y="155" width="200" height="50" rx="25" fill="#c7871f"/>
+      <text x="820" y="186" fill="#ffffff">Ayurveda</text>
+      <rect x="720" y="248" width="200" height="50" rx="25" fill="#d0583f"/>
+      <text x="820" y="279" fill="#ffffff">Fitness</text>
+    </g>
+    <g stroke="#cfe3e0" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+      <path d="M920,87 C980,87 990,170 1028,176"/>
+      <path d="M920,180 L1028,180"/>
+      <path d="M920,273 C980,273 990,190 1028,184"/>
+    </g>
+    <rect x="1034" y="130" width="196" height="100" rx="14" fill="#ffffff" fill-opacity="0.08" stroke="#cfe3e0" stroke-width="2"/>
+    <g text-anchor="middle" fill="#ffffff">
+      <text x="1132" y="170" font-size="19" font-weight="700">Disclose the</text>
+      <text x="1132" y="196" font-size="19" font-weight="700">disagreement</text>
+      <text x="1132" y="218" font-size="13" fill="#9fc4bf">not one blended answer</text>
+    </g>
+  </g>
+</svg>
