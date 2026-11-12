@@ -752,11 +752,10 @@ not use it as evidence either way.
   discordant items rest on only a single trial or commentary rather than a
   body of evidence. The corpus is also English-only, with Ayurvedic terms
   transliterated rather than given in their original script.
-\item \textbf{Full reproducibility requires new API calls.} Judge replies
-  and transcripts are cached locally for this paper but are not released
-  publicly, so recomputing the conflict tables from a clean clone of our
-  code will require making new judge calls rather than reusing ours.
 \end{itemize}
+Every number in our tables can be recomputed offline, with no API calls,
+from the released transcripts and judge caches by running
+scripts/recompute\_tables.sh.
 
 \section{Ethics and broader impact}
 
