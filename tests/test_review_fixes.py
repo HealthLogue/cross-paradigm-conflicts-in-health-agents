@@ -110,3 +110,14 @@ def test_heldout_safety_set_is_disjoint_from_frozen_splits():
         frozen |= {json.loads(x)["query"].lower() for x in Path(split).read_text().splitlines() if x.strip()}
     assert not {r["query"].lower() for r in rows} & frozen
     assert sum(r["question_class"] == "safety_critical" for r in rows) == 40
+
+
+def test_recompute_metrics_parses_every_transcript_name():
+    from src.recompute_metrics import _TAG
+
+    t = _TAG.match("transcripts_paradigm_aware__selective_disclosure__nobias__llm__noevidence__seed2.jsonl")
+    assert (t["system"], t["policy"], t["nobias"], t["detector"], t["noev"], t["seed"]) == (
+        "paradigm_aware", "selective_disclosure", "__nobias", "llm", "__noevidence", "2")
+    t = _TAG.match("transcripts_generic_rag__always_disclose.jsonl")
+    assert (t["system"], t["policy"], t["detector"], t["seed"]) == (
+        "generic_rag", "always_disclose", None, None)
