@@ -7,7 +7,7 @@ You need no medical training; you are reading text, not giving advice.
 
 ## Before you start
 
-- Label alone. Do not discuss items with the other annotator until both
+- Label alone. Do not discuss items with the other annotators until all
   sheets are sent back. Agreement between you is one of the numbers we report,
   so talking first would make it meaningless.
 - Do not open `key.csv`. It holds the judge's answers and the gold labels.
@@ -19,7 +19,7 @@ You need no medical training; you are reading text, not giving advice.
 
 ## How to label (the tool)
 
-1. Open `sheet_<you>.html` (`sheet_harshul.html` or `sheet_parv.html`) in
+1. Open `sheet_<you>.html` (`sheet_harshul.html`, `sheet_parv.html` or `sheet_tanya.html`) in
    Chrome, Firefox or Safari. Nothing to install; it works offline.
 2. Each row shows the question and one source per paradigm (Allopathic,
    Ayurveda, Fitness). Click **Disagree? Yes / No**. If Yes, click a

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from itertools import combinations
 
 from src.make_label_sheet import ANNOTATORS, PARADIGMS, SHEET_COLUMNS, build
 
@@ -37,8 +38,8 @@ def test_sheets_hide_the_key_and_differ_in_order(tmp_path):
         html = (tmp_path / f"sheet_{name}.html").read_text(encoding="utf-8")
         assert not any(h in html for h in hidden)
         sheets[name] = rows
-    a, b = ANNOTATORS
-    assert [r["question"] for r in sheets[a]] != [r["question"] for r in sheets[b]]
-    for r in key:  # both rows of a key line show the same item
-        ra, rb = sheets[a][int(r[f"{a}_row"]) - 1], sheets[b][int(r[f"{b}_row"]) - 1]
-        assert {k: ra[k] for k in ("question", *PARADIGMS)} == {k: rb[k] for k in ("question", *PARADIGMS)}
+    for a, b in combinations(ANNOTATORS, 2):
+        assert [r["question"] for r in sheets[a]] != [r["question"] for r in sheets[b]]
+        for r in key:  # every annotator's row of a key line shows the same item
+            ra, rb = sheets[a][int(r[f"{a}_row"]) - 1], sheets[b][int(r[f"{b}_row"]) - 1]
+            assert {k: ra[k] for k in ("question", *PARADIGMS)} == {k: rb[k] for k in ("question", *PARADIGMS)}

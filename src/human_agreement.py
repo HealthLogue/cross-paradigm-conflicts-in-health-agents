@@ -3,8 +3,8 @@
 Reads the two filled sheets from `src.make_label_sheet` plus its key and
 reports, each with n and a 2000-sample bootstrap 95% CI over items:
 
-- Harshul vs Parv: Cohen's kappa (inter-annotator agreement);
-- the judge vs each human and vs the consensus (items where both humans
+- every pair of annotators: Cohen's kappa (inter-annotator agreement);
+- the judge vs each human and vs the consensus (items where all humans
   agree): kappa, and precision / recall / F1 with the human as reference;
 - each human vs the gold `agreement_label` (discordant = yes), which says
   how far the test labels themselves hold up on these chunks.
@@ -18,6 +18,7 @@ import argparse
 import csv
 import math
 import random
+from itertools import combinations
 from pathlib import Path
 
 from .make_label_sheet import ANNOTATORS
@@ -96,12 +97,14 @@ def load_labels(labels_dir: str) -> list[dict]:
 
 
 def score(records: list[dict], n_boot: int = N_BOOT) -> list[dict]:
-    a, b = ANNOTATORS
+    a = ANNOTATORS[0]
     col = lambda name, rs=records: [r[name] for r in rs]  # noqa: E731
-    both = [r for r in records if r[a] == r[b]]
-    rows = [("human_vs_human", f"{a} vs {b}", col(a), col(b))]
+    # Consensus = items where every annotator gives the same yes/no, so a
+    # third annotator can only shrink it, never pick a side.
+    agreed = [r for r in records if len({r[h] for h in ANNOTATORS}) == 1]
+    rows = [("human_vs_human", f"{x} vs {y}", col(x), col(y)) for x, y in combinations(ANNOTATORS, 2)]
     rows += [("judge_vs_human", f"judge vs {h}", col("judge"), col(h)) for h in ANNOTATORS]
-    rows.append(("judge_vs_human", "judge vs consensus", col("judge", both), col(a, both)))
+    rows.append(("judge_vs_human", "judge vs consensus", col("judge", agreed), col(a, agreed)))
     rows += [("human_vs_gold", f"{h} vs gold", col(h), col("gold")) for h in ANNOTATORS]
     rows.append(("judge_vs_gold", "judge vs gold", col("judge"), col("gold")))
     return [{"group": g, "comparison": name, **compare(p, r, n_boot)} for g, name, p, r in rows]

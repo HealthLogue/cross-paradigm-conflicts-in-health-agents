@@ -26,7 +26,7 @@ import random
 from pathlib import Path
 
 PARADIGMS = ("allopathic", "ayurveda", "fitness")
-ANNOTATORS = ("harshul", "parv")
+ANNOTATORS = ("harshul", "parv", "tanya")
 TRANSCRIPTS = ("results/posthoc_test/nogate/"
                "transcripts_paradigm_aware__selective_disclosure__llm.jsonl")
 # Vizuara asked for "all the ones you can manage from the 87 discordant
