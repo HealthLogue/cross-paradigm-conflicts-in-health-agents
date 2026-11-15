@@ -655,6 +655,92 @@ control that retrieves from k-means clusters (no paradigm labels used) instead o
 generic RAG on the dev set, but it was not run on the test set, so we do
 not use it as evidence either way.
 
+\subsection{A human check of the judge}
+\label{sec:humancheck}
+
+We drew a stratified sample of 50 test items (30 gold discordant, 10
+concordant, 10 single-paradigm) from the post-hoc no-gate run
+(Table~\ref{tab:posthoc}) and showed each exactly as the judge saw it: the
+question and the one chunk per paradigm the judge received. Following a
+written guide with worked examples, an annotator marked each item as a
+disagreement or not, and gave a type for each disagreement, without seeing
+the judge's or the gold labels. Two authors were to label independently;
+only the first author's sheet is complete, so Table~\ref{tab:human} is a
+single-annotator check and reports no inter-annotator agreement.
+
+\begin{table}[t]
+  \caption{Human check, 50 test items, one annotator (H). The right-hand
+  side is the reference for P/R/F1. Brackets are 95\% bootstrap CIs.}
+  \label{tab:human}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    Comparison & Yes & $\kappa$ & P / R & Agree \\
+    \midrule
+    Judge vs.\ H & 15 / 5 & 0.18 {\scriptsize[$-$0.08, 0.46]} & .20 / .60 & 36/50 \\
+    H vs.\ gold & 5 / 30 & 0.14 {\scriptsize[0.03, 0.28]} & 1.0 / .17 & 25/50 \\
+    Judge vs.\ gold & 15 / 30 & 0.15 {\scriptsize[$-$0.07, 0.37]} & .73 / .37 & 27/50 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The annotator found a disagreement in only 5 of the 30 gold-discordant
+items and in none of the other 20. The judge called 15, and it agrees with
+the annotator only slightly beyond chance ($\kappa = 0.18$); it catches 3
+of the annotator's 5. Two patterns explain 12 of the 14 mismatches. In 10
+of the judge's 12 extra calls, it labels an evidence-level gap where the
+sources agree on the action and differ only in evidence strength, which the
+guide does not count as a disagreement; 4 of the 12 are on gold-concordant
+items. Its 2 misses are both recommendation conflicts in which one source
+opposes the action only through a caution or an interaction warning.
+
+The low 5 of 30 is mostly about what reaches the judge. Gold labels were
+written against gold chunks, while the annotator saw the retrieved ones.
+Table~\ref{tab:coverage} follows the gold chunks of all 87 discordant
+items, over the 175 paradigms these items need. For no gate, retrieval
+finds a gold chunk for 111 of the 175, but the judge is shown one for only
+67. Showing a single chunk per paradigm loses 36, and preferring the
+strongest-evidence chunk over the top hit loses 8 more. Only 17 of the 87
+items put a gold chunk in front of the judge for every paradigm the
+disagreement involves (generic RAG: 11). The one-chunk input was a dev-set
+choice, because showing every retrieved chunk raised false disclosure, so
+these counts are its measured cost. Gold chunks were drafted by an AI
+workflow and a non-gold chunk can still be on topic, so we read the counts
+as signals, not exact recall.
+
+\begin{table}[t]
+  \caption{Gold chunks on the way to the judge: 87 discordant test items,
+  175 needed paradigm slots (post-hoc runs). Ret = gold anywhere in the
+  paradigm's retrieved list; Top = gold is the top hit; Shown = gold is the
+  chunk the judge sees; All = items with gold shown for every needed
+  paradigm.}
+  \label{tab:coverage}
+  \centering
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+    Run & Ret & Top & Shown & All \\
+    \midrule
+    Generic RAG & 115 & 69 & 61 & 11 \\
+    No gate & 111 & 75 & 67 & 17 \\
+    No gate, no evidence level & 111 & 75 & 75 & 19 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Together, the two checks locate where silent blending happens.
+Paradigm-aware retrieval brings every needed paradigm into view (87 of 87
+discordant items, against 73 for generic RAG), but the evidence for a
+disagreement often does not survive the step that picks what the judge
+reads, and when it does, the judge over-reads differences in evidence
+strength and under-reads cautions. The conflict metrics in
+Tables~\ref{tab:main} and~\ref{tab:posthoc} therefore compare systems
+under one shared judge against AI-drafted gold labels; they are not rates
+of real disagreements disclosed. We changed nothing on the test split in
+response to this check.
+
 \section{Limitations}
 \label{sec:limitations}
 
