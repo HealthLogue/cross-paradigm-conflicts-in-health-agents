@@ -30,7 +30,7 @@ This means the gold `discordant` label (assigned against the curated corpus) fre
 
 ## Finding 2: judge over-calls `evidence_level_gap`
 
-12 of the 14 human/judge mismatches are the judge saying "discordant" (type `evidence_level_gap` in 10 of the 12) where the human read the sources as agreeing, just with different evidence strength or specificity. Three of these are on items gold-labeled `concordant` (rows 16, 18, 35) — i.e. the judge invents a disagreement on items that were never supposed to have one.
+12 of the 14 human/judge mismatches are the judge saying "discordant" (type `evidence_level_gap` in 10 of the 12) where the human read the sources as agreeing, just with different evidence strength or specificity. Four of these are on items gold-labeled `concordant` (rows 16, 18, 22, 35) — i.e. the judge invents a disagreement on items that were never supposed to have one.
 
 This looks like the judge conflating "different evidence strength, same conclusion" with an actual disagreement — exactly the distinction `GUIDE.md` tells human annotators *not* to treat as conflict ("reach same conclusion with different evidence strength" is explicitly listed as not disagreement, worked example D notwithstanding — D is a case where the *conclusions* differ, not just the evidence strength).
 

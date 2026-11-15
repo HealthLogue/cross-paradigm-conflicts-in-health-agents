@@ -1776,3 +1776,61 @@ catches 4 more discordant items net and raises 3 more false alarms net. Nothing 
 The paper must not say the evidence level improves detection or disclosure (V17). Paradigm F1
 moves 88.6 → 88.8 although retrieval is identical; that is generator variation in which
 paradigms the answer cites, not a retrieval change.
+
+### Table 1ah: human check of the judge, one annotator, and where gold evidence is lost (2026-11-15, Vizuara review V09/V10)
+
+**No new runs.** Scores the 50-item blind sheet (`src.make_label_sheet`, built from
+`results/posthoc_test/nogate`, the Table 1af run) and counts gold chunks along the path to the
+judge. Only Harshul's sheet is returned; Parv's is blank, so there is **no human-human
+agreement number** and nothing here is a validated human label. `key.csv` was opened only after
+Harshul's sheet was complete (`docs/HUMAN_LABEL_AUDIT_2026_11_15.md`).
+
+```
+python -m src.human_agreement --labels data/labels --out results/human_agreement/agreement.csv
+python -m src.judge_input_coverage --out results/human_agreement/judge_input_coverage.csv \
+  generic=results/posthoc_test/generic/transcripts_generic_rag__selective_disclosure__llm.jsonl \
+  no_gate=results/posthoc_test/nogate/transcripts_paradigm_aware__selective_disclosure__llm.jsonl \
+  no_gate_no_evidence=results/posthoc_test/nogate_noev/transcripts_paradigm_aware__selective_disclosure__llm__noevidence.jsonl \
+  dense_gate=results/posthoc_test/B/transcripts_paradigm_aware__selective_disclosure__llm.jsonl
+```
+
+Sample: 50 test items, 30 gold discordant, 10 concordant, 10 single-paradigm. Each row shows the
+one chunk per paradigm the judge saw. Reference for P/R/F1 is the right-hand side; 2000-sample
+bootstrap CIs.
+
+| Comparison | n | Yes (left / right) | Kappa [95% CI] | P | R | F1 | Raw agreement |
+|---|---|---|---|---|---|---|---|
+| Judge vs Harshul | 50 | 15 / 5 | 0.18 [−0.08, 0.46] | 0.20 | 0.60 | 0.30 | 36/50 |
+| Harshul vs gold | 50 | 5 / 30 | 0.14 [0.03, 0.28] | 1.00 | 0.17 | 0.29 | 25/50 |
+| Judge vs gold | 50 | 15 / 30 | 0.15 [−0.07, 0.37] | 0.73 | 0.37 | 0.49 | 27/50 |
+
+Where the judge and Harshul part ways:
+- 12 judge yes / Harshul no: judge type `evidence_level_gap` 10, `recommendation_conflicts` 2.
+  4 of the judge's 15 yes calls are on gold-concordant items (sheet rows 16, 18, 22, 35; the
+  audit doc said 3).
+- 2 Harshul yes / judge no: both `recommendation`, where one source's caution or interaction
+  warning opposes the action.
+- 3 agree yes: 2 evidence gap, 1 mechanism.
+
+Gold evidence on the path to the judge, all 87 gold-discordant test items, 175 needed
+paradigm slots (paradigm in the item's `relevant_paradigms`):
+
+| Run | Gold anywhere in the paradigm's retrieved list | Gold is the top hit | Gold is the chunk shown to the judge | Items with gold shown for every needed paradigm |
+|---|---|---|---|---|
+| Generic RAG | 115 | 69 | 62 | 11/87 |
+| No gate | 111 | 75 | 67 | 17/87 |
+| No gate, no evidence level (Table 1ag) | 111 | 75 | 75 | 19/87 |
+| Dense gate | 112 | 75 | 66 | 16/87 |
+
+Reading: for no gate, showing the judge one chunk per paradigm loses 36 of the 111 slots where
+retrieval found gold (111 → 75), and choosing the strongest-evidence chunk instead of the top hit
+loses 8 more net (75 → 67). The one-chunk input was chosen on dev (Table 1aa: showing all
+retrieved chunks raised false disclosure), so this is a measured cost of that choice, not a bug.
+Gold chunks were drafted by an AI workflow and a non-gold chunk can still be on topic, so these
+are audit signals.
+
+Verdict: on this sample one human finds a disagreement in 5 of 30 gold-discordant items, and the
+judge agrees with that human only slightly beyond chance (kappa 0.18). Conflict F1 and silent
+blending measure agreement with AI-drafted gold labels through an unvalidated judge; the paper
+must say so. Nothing here was used to change the judge, prompt, chunk choice or test split.
+Parv's sheet, if returned blind, adds the human-human kappa.
