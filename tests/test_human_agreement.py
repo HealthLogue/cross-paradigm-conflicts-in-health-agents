@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from src.human_agreement import cohen_kappa, compare, load_labels, prf, score
+from src.human_agreement import cohen_kappa, compare, disagreements, load_labels, prf, score
 from src.make_label_sheet import ANNOTATORS, build
 
 
@@ -48,7 +48,22 @@ def test_humans_copying_the_judge_agree_perfectly(tmp_path):
         assert res[c]["kappa"] == 1.0 and res[c]["n"] == 50
 
 
-def test_blank_answer_is_rejected(tmp_path):
-    _fill(tmp_path, lambda k, name: ("", "") if name == "parv" else ("no", "none"))
+def test_partly_blank_sheet_is_rejected(tmp_path):
+    _fill(tmp_path, lambda k, name: ("", "") if name == "parv" and k["parv_row"] != "1" else ("no", "none"))
     with pytest.raises(ValueError, match="sheet_parv.csv"):
+        load_labels(str(tmp_path))
+
+
+def test_unreturned_sheet_is_skipped(tmp_path):
+    _fill(tmp_path, lambda k, name: ("", "") if name == "parv" else ("no", "none"))
+    records = load_labels(str(tmp_path))
+    assert {r["comparison"] for r in score(records, n_boot=50)} == {
+        "judge vs harshul", "harshul vs gold", "judge vs gold"}
+    judge_yes = sum(r["judge"] for r in records)
+    assert sum(disagreements(records, "harshul")["judge_yes_human_no"].values()) == judge_yes
+
+
+def test_no_returned_sheet_is_an_error(tmp_path):
+    _fill(tmp_path, lambda k, name: ("", ""))
+    with pytest.raises(ValueError, match="no sheet"):
         load_labels(str(tmp_path))

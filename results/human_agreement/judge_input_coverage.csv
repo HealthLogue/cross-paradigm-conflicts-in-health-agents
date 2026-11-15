@@ -1,0 +1,5 @@
+run,items,slots,gold_retrieved,gold_top,gold_shown,items_gold_shown_all
+generic,87,175,115,69,62,11
+no_gate,87,175,111,75,67,17
+no_gate_no_evidence,87,175,111,75,75,19
+dense_gate,87,175,112,75,66,16

@@ -38,6 +38,13 @@ run() {
   cmp -s /tmp/rule_violations.csv results/phase9_gold_judge/rule_violations.csv \
     && echo "rule_violations.csv matches the committed file" \
     || { echo "rule_violations.csv differs from the committed file"; exit 1; }
+
+  echo; echo "== Human check of the judge, returned sheets only (log Table 1ah)"
+  python -m src.human_agreement --labels data/labels
+
+  echo; echo "== Gold evidence from retrieval to the judge, discordant items (log Table 1ah)"
+  python -m src.judge_input_coverage --items "$T" generic="$PG" no_gate="$PN" \
+    no_gate_no_evidence="$PE" dense_gate="$PB"
 }
 
 OUT=$(mktemp)
