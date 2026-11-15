@@ -1817,7 +1817,7 @@ paradigm slots (paradigm in the item's `relevant_paradigms`):
 
 | Run | Gold anywhere in the paradigm's retrieved list | Gold is the top hit | Gold is the chunk shown to the judge | Items with gold shown for every needed paradigm |
 |---|---|---|---|---|
-| Generic RAG | 115 | 69 | 62 | 11/87 |
+| Generic RAG | 115 | 69 | 61 | 11/87 |
 | No gate | 111 | 75 | 67 | 17/87 |
 | No gate, no evidence level (Table 1ag) | 111 | 75 | 75 | 19/87 |
 | Dense gate | 112 | 75 | 66 | 16/87 |
@@ -1828,6 +1828,8 @@ loses 8 more net (75 → 67). The one-chunk input was chosen on dev (Table 1aa: 
 retrieved chunks raised false disclosure), so this is a measured cost of that choice, not a bug.
 Gold chunks were drafted by an AI workflow and a non-gold chunk can still be on topic, so these
 are audit signals.
+An item with fewer than two paradigms retrieved is never sent to the judge, so none of its
+chunks count as shown (one generic RAG item).
 
 Verdict: on this sample one human finds a disagreement in 5 of 30 gold-discordant items, and the
 judge agrees with that human only slightly beyond chance (kappa 0.18). Conflict F1 and silent

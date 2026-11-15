@@ -32,9 +32,13 @@ def coverage(items: list[dict], transcripts: list[dict]) -> dict:
             continue
         t = by_id[item["id"]]
         gold = set(item["gold_chunk_ids"])
+        # With fewer than two paradigms the judge is never called, so nothing is shown.
+        judged = t["conflict"].get("n_paradigms", 0) >= 2
         shown = {p["paradigm"]: p.get("chunk_id", "") for p in t["conflict"].get("positions", [])}
-        if not any(shown.values()):
+        if judged and not any(shown.values()):
             raise ValueError(f"{item['id']}: transcript does not record the chunk the judge saw")
+        if not judged:
+            shown = {}
         out["items"] += 1
         all_shown = True
         for paradigm in item["relevant_paradigms"]:

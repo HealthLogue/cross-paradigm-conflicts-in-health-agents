@@ -15,7 +15,8 @@ ITEMS = [
 
 def _t(shown: dict, retrieved: dict, item_id: str = "q1") -> dict:
     return {"item_id": item_id, "retrieved": {p: [{"chunk_id": c} for c in cs] for p, cs in retrieved.items()},
-            "conflict": {"positions": [{"paradigm": p, "chunk_id": c} for p, c in shown.items()]}}
+            "conflict": {"n_paradigms": len(retrieved),
+                         "positions": [{"paradigm": p, "chunk_id": c} for p, c in shown.items()]}}
 
 
 def test_gold_found_but_not_shown():
@@ -27,6 +28,13 @@ def test_gold_found_but_not_shown():
                  "items_gold_shown_all": 0}
 
 
+def test_single_paradigm_input_is_not_shown():
+    # the judge is skipped with one paradigm, even though a position is kept
+    t = _t({"allopathic": "a1"}, {"allopathic": ["a1"]})
+    c = coverage(ITEMS, [t, _t({"allopathic": "a9"}, {"allopathic": ["a9"]}, "q2")])
+    assert (c["gold_retrieved"], c["gold_top"], c["gold_shown"]) == (1, 1, 0)
+
+
 def test_missing_shown_chunk_is_an_error():
     with pytest.raises(ValueError, match="q1"):
-        coverage(ITEMS, [_t({"allopathic": ""}, {"allopathic": ["a1"]})])
+        coverage(ITEMS, [_t({"allopathic": ""}, {"allopathic": ["a1"], "ayurveda": ["y1"]})])
