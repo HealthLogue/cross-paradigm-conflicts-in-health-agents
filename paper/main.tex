@@ -59,12 +59,14 @@ single-index generic RAG with the same six-chunk budget, paradigm-aware
 retrieval (two chunks from each paradigm's own index) raises
 conflict-detection F1 from 45.8 to 51.7, lowers silent blending from 62.1\%
 to 57.5\% and false disclosure from 10.5\% to 8.3\%, and raises
-paradigm-attribution F1 from 86.8 to 88.7. The direction held in every run,
-but no difference is significant (exact McNemar $p = 0.52$ on the
-discordant questions). The paradigm-aware configuration was chosen after a
-first, gated variant tied generic RAG on the test set; the judge has not
-been validated against human annotators; and the questions and labels were
-written by an AI workflow, not clinicians.
+paradigm-attribution F1 from 86.8 to 88.7, but no difference is
+significant (exact McNemar $p = 0.52$). The configuration was chosen after
+a gated variant tied generic RAG, and an AI workflow wrote the questions and
+labels. A blind one-annotator check of 50 judge inputs shows
+where it fails: the judge agrees with the annotator only slightly
+beyond chance ($\kappa = 0.18$), mostly by calling differences in evidence
+strength disagreements, and gold evidence that retrieval finds reaches the
+judge in only 67 of 111 cases.
 \end{abstract}
 
 \section{Introduction}
@@ -124,7 +126,11 @@ gate removed -- plain per-paradigm retrieval with the same six-chunk budget
 as generic RAG -- the paradigm-aware system comes out ahead of generic RAG
 on every conflict metric we track, and a correctly scored gate adds almost
 nothing on top. The margins are small enough that our 87 discordant test
-items cannot rule out chance.
+items cannot rule out chance. A blind human check then shows where the
+pipeline still fails: the evidence for a disagreement is often lost when
+one chunk per paradigm is picked for the judge, and the judge mistakes
+differences in evidence strength for disagreement
+(Section~\ref{sec:humancheck}).
 
 \textbf{Contributions.} In short, this paper contributes:
 \begin{itemize}
@@ -151,6 +157,9 @@ items cannot rule out chance.
   are not comparable, and dropped paradigms the question needed. We show
   how we caught this and that removing the gate fixes it. Any team that gives
   each paradigm its own index can make the same mistake.
+\item \textbf{A human check that locates the failure.} We trace gold
+  evidence from retrieval to the judge and label the judge's inputs blind,
+  separating retrieval, evidence selection and judge errors.
 \end{itemize}
 
 One scope note before we go further: the agent we describe is informational,
@@ -745,19 +754,18 @@ response to this check.
 \label{sec:limitations}
 
 \begin{itemize}
-\item \textbf{The conflict judge has not been validated against humans.}
-  Every conflict metric in this paper ultimately depends on a single LLM
-  judge, and we have not measured how well that judge agrees with human
-  annotators. On gold chunks it reaches an F1 of 77.6, but when we checked
-  its reasoning, 38 of its 83 positive calls actually break its own
-  prompt's rules -- for example, calling something a disagreement when only
-  one paradigm actually takes a position on the question. Enforcing those
-  rules mechanically instead of trusting the judge's label gives an F1 of
-  60.6 (the full confusion matrix is in Appendix
-  Table~\ref{tab:judgerules}). We built this check as its own script
-  (src/validate\_judge\_rules.py) run against the same gold-chunk
-  data behind the 77.6 figure, specifically so the 38 and 60.6 numbers
-  could be reproduced rather than taken on faith.
+\item \textbf{The conflict judge agrees weakly with a human.} Every
+  conflict metric depends on one LLM judge. On 50 of its test inputs it
+  agrees with one blind annotator only slightly beyond chance
+  ($\kappa = 0.18$, Section~\ref{sec:humancheck}), and the annotator found
+  a disagreement in only 5 of 30 gold-discordant items. A second author's
+  independent labels are not yet in, so there is no inter-annotator
+  agreement, and the annotators are authors, not clinicians. On gold chunks
+  the judge reaches F1 77.6, but 38 of its 83 positive calls break its own
+  prompt's rules; enforcing them gives F1 60.6 (Appendix
+  Table~\ref{tab:judgerules}, src/validate\_judge\_rules.py). Conflict F1
+  and silent blending are therefore comparisons between systems under one
+  judge, not rates of real disagreements disclosed.
 \item \textbf{Silent blending is measured at the policy level, not the
   sentence level.} Our metric reads whether the system decided to disclose
   a disagreement, not whether the generated answer's wording actually kept
@@ -841,23 +849,24 @@ No human-subject or patient data were used anywhere in this study.
 
 The central idea of this paper is simple: if a health agent keeps track of
 which knowledge system each piece of retrieved text came from, all the way
-through to the final answer, it becomes better able to tell users when
-those knowledge systems disagree. What our results add is a caution that
-goes with that idea -- it only works if the retrieval step itself is
-actually right. Our first routing strategy scored paradigms on scales that
-were not comparable to one another, and that scoring bug was enough to
-hide the entire effect we were looking for. Once we removed the gate, or scored
-paradigms on a comparable scale, paradigm-aware retrieval beat generic RAG
-on silent blending, conflict F1 and paradigm F1 in every run. The direction
-is consistent but not yet significant; confirming it needs roughly ten times
-our 87 discordant questions. The likely reason is coverage: a paradigm-aware system
-without a broken gate is simply more reliable at bringing every paradigm
-a question needs into the context the judge sees. The most useful next
-steps, in our view, are a human validation of the conflict judge, a larger
-held-out set of discordant questions to confirm the paradigm-aware advantage
-with real statistical power, clinician review of the safety labels, and an
-evaluation that finally includes real speech rather than written
-stand-ins for it.
+through to the final answer, it should be better able to tell users when
+those knowledge systems disagree. Our first routing gate scored paradigms
+on scales that were not comparable, and that bug hid the effect. With the
+gate removed, or scored on a comparable scale, paradigm-aware retrieval
+beat generic RAG on silent blending, conflict F1 and paradigm F1 in every
+run, though not significantly; confirming it needs roughly ten times our
+87 discordant questions.
+
+The human check changes what those numbers mean. Paradigm-aware retrieval
+does fix coverage: every paradigm a question needs reaches the judge. But
+silent blending also happens after retrieval. Showing the judge one chunk
+per paradigm drops much of the gold evidence that retrieval found, and the
+judge reads differences in evidence strength as disagreement while missing
+cautions. The useful next steps follow from that: a second blind annotator
+and clinician review; judge input that keeps more of the retrieved
+evidence without raising false alarms; judge rules for evidence gaps and
+cautions, chosen on a new development set; a larger held-out set of
+discordant questions; and an evaluation with real speech.
 
 % \showauthors@on is emptied by the `submission' option, so this section
 % is hidden in an anonymous build and shown in the camera-ready build.
