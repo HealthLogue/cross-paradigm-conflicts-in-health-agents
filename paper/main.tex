@@ -72,102 +72,73 @@ shown to the judge carry it for only 67.
 
 \section{Introduction}
 
-More and more people are asking voice and chat assistants for health
-information \citep{wen2025voiceagents}. When they do, they do not keep their
-questions tidily inside one medical system. In India in particular, it is
-completely normal for someone to be taking a prescription medicine, trying
-an Ayurvedic remedy, and following fitness advice from a trainer, all for the
-same condition. The problem is that the knowledge bases behind today's
-medical retrieval-augmented generation (RAG) systems are not built this way.
-MedRAG and MIRAGE \citep{xiong2024medrag}, for example, draw entirely from
-PubMed, textbooks, and clinical guidelines -- a single knowledge system, with
-essentially no Ayurveda and almost no everyday fitness guidance. So what
-happens when a question genuinely spans more than one system? An agent built
-on a single merged corpus has three ways to get it wrong: it can answer from
-whichever paradigm happens to dominate the retrieved text and present that as
-the whole picture, it can quietly blend two disagreeing positions into one
-confident-sounding answer, or it can hallucinate the side of the picture it
-never retrieved. This last failure is not specific to health: language
-models asked to reconcile sources that disagree tend to silently pick a
-winner rather than tell the user the sources disagreed in the first place
-\citep{xu2024conflicts, cattan2025dragged}.
+More and more people ask voice and chat assistants for health information
+\citep{wen2025voiceagents}, and their questions do not stay inside one
+medical system. In India it is normal to take a prescription medicine, try
+an Ayurvedic remedy and follow a trainer's advice for the same condition.
+Medical RAG systems are not built for this: MedRAG and MIRAGE
+\citep{xiong2024medrag} draw only on PubMed, textbooks and clinical
+guidelines, with essentially no Ayurveda and almost no fitness guidance. An
+agent on one merged corpus can answer from whichever paradigm dominates the
+retrieved text, quietly blend disagreeing positions into one confident
+answer, or hallucinate the side it never retrieved. Language models asked
+to reconcile disagreeing sources tend to pick a winner silently rather than
+say the sources disagree \citep{xu2024conflicts, cattan2025dragged}.
 
-Cross-paradigm disagreement is a particularly clean version of this problem,
-because unlike most knowledge conflicts, each source here already comes with
-a label: it belongs to a named knowledge system -- allopathic, Ayurvedic, or
-fitness. There is no reason that label should get lost once retrieval
-happens. We think it should travel with its passage all the way through the
-pipeline: into the citation attached to each sentence, and into the decision
-of whether to tell the user that the sources disagreed. We call this design
-principle \emph{paradigm-aware grounding}. The specific failure it is meant
-to prevent is what we call \emph{silent blending}: answering a question on
-which the paradigms disagree without ever telling the user that they do.
-The system is a small agent in a clinical information workflow: it
-retrieves per paradigm, checks for disagreement, discloses it, and refers
-red-flag, interaction and pregnancy questions to a clinician. It takes no
-other action.
+Cross-paradigm disagreement is a clean case of this problem, because each
+source already carries a label: allopathic, Ayurvedic or fitness. We keep
+that label with its passage through the pipeline, into each sentence's
+citation and into the decision to tell the user that the sources disagree
+(\emph{paradigm-aware grounding}). The failure it targets is \emph{silent
+blending}: answering a question on which the paradigms disagree without
+saying so. The system is a small agent in a clinical information workflow:
+it retrieves per paradigm, checks for disagreement, discloses it, and refers
+red-flag, interaction and pregnancy questions to a clinician. Every system
+we compare, generic RAG included, uses the same conflict judge and
+disclosure policy, so ``just prompt it to disclose'' is our generic RAG
+baseline, and the only difference is one merged index versus separate
+per-paradigm indexes with provenance tags.
 
-One natural objection: could a single merged index, with a prompt that asks
-the model to flag disagreement, do the job just as well, without separate
-per-paradigm indexes and a routing gate? Every system we compare, generic
-RAG included, uses the same conflict judge and the same disclosure policy.
-The only difference is whether retrieval runs over one merged index or over
-separate per-paradigm indexes with provenance tags. So the ``just prompt it
-to disclose'' version is our generic RAG baseline, and the question is
-whether paradigm-aware retrieval improves on it.
-
-Our first attempt did not support the idea, and we report why, because
-the same mistake is easy to make in any per-paradigm retriever. Our first attempt at a
-paradigm-aware routing rule -- we call it the RRF gate, and it gates each
-paradigm's retrieved passages using an RRF (reciprocal rank fusion) score --
-came out tied with generic RAG on our frozen test set. The tie came from the gate, not from the idea of tracking
-paradigm identity: the gate compared retrieval scores from separate
-per-paradigm indexes, and those scores are not on a common scale. With the
-gate removed -- plain per-paradigm retrieval with the same six-chunk budget
-as generic RAG -- the paradigm-aware system comes out ahead of generic RAG
-on every conflict metric we track, and a correctly scored gate adds almost
-nothing on top. The margins are small enough that our 87 discordant test
-items cannot rule out chance. A blind human check then shows where the
-pipeline still fails: the evidence for a disagreement is often lost, first
-in retrieval and again when one chunk per paradigm is picked for the judge,
-and the judge mistakes
+Our first paradigm-aware routing rule, the RRF gate, which gates each
+paradigm's passages by a reciprocal rank fusion score, tied generic RAG on
+our frozen test set. The tie came from the gate, not from tracking paradigm
+identity: it compared scores from separate indexes, which are not on a
+common scale. With the gate removed, plain per-paradigm retrieval with the
+same six-chunk budget comes out ahead of generic RAG on every conflict
+metric we track, and a correctly scored gate adds almost nothing. The
+margins are small enough that our 87 discordant test items cannot rule out
+chance. A blind human check then shows where the pipeline still fails: the
+evidence for a disagreement is often lost, first in retrieval and again when
+one chunk per paradigm is picked for the judge, and the judge mistakes
 differences in evidence strength for disagreement
 (Section~\ref{sec:humancheck}).
 
-\textbf{Contributions.} In short, this paper contributes:
+\textbf{Contributions.}
 \begin{itemize}
-\item \textbf{A provenance schema for cross-paradigm health knowledge.} Every
-  chunk in our corpus is tagged with its paradigm, source, source class, an
-  evidence level defined within that paradigm, and a claim type. We release a
-  710-chunk corpus built on this schema. Where prior attributed-generation
-  work ties a claim to the \emph{document} it came from, our schema ties it
-  one level higher, to the \emph{knowledge system} the document belongs to,
-  and treats a claim mistakenly attributed to the wrong knowledge system as
-  its own error class rather than folding it into ordinary attribution
-  error.
+\item \textbf{A provenance schema for cross-paradigm health knowledge.} Each
+  chunk carries its paradigm, source, source class, a within-paradigm
+  evidence level and a claim type; we release a 710-chunk corpus. The schema
+  ties a claim to the \emph{knowledge system} its document belongs to, and
+  treats attribution to the wrong system as its own error class.
 \item \textbf{An evaluation set designed to surface disagreement.} 331
-  questions split into four classes -- single-paradigm, concordant,
-  discordant, and safety-critical -- with a frozen 315-item test split, gold
-  chunks, agreement labels, and disagreement types attached to each item.
-\item \textbf{A controlled, paired comparison.} We hold the generator, the
-  LLM conflict judge, and the disclosure policy fixed, and compare
-  paradigm-aware retrieval against generic RAG with paired significance
-  tests, always reporting a false-disclosure rate alongside every
-  silent-blending rate so the two cannot be read in isolation.
-\item \textbf{A lesson about routing across separate indexes.} Our first
-  routing gate compared retrieval scores across per-paradigm indexes, which
-  are not comparable, and dropped paradigms the question needed. We show
-  how we caught this and that removing the gate fixes it. Any team that gives
-  each paradigm its own index can make the same mistake.
+  single-paradigm, concordant, discordant and safety-critical questions,
+  with a frozen 315-item test split, gold chunks, agreement labels and
+  disagreement types.
+\item \textbf{A controlled, paired comparison.} Generator, judge and
+  disclosure policy are fixed; paradigm-aware retrieval is compared with
+  generic RAG by paired tests, and every silent-blending rate is reported
+  with a false-disclosure rate.
+\item \textbf{A lesson about routing across separate indexes.} Comparing
+  scores across per-paradigm indexes dropped paradigms the question needed;
+  we show how we caught it and that removing the gate fixes it.
 \item \textbf{A human check that locates the failure.} We trace gold
   evidence from retrieval to the judge and label the judge's inputs blind,
   separating retrieval, evidence selection and judge errors.
 \end{itemize}
 
-One scope note before we go further: the agent we describe is informational,
-not diagnostic. We evaluate how well it handles information against a
-curated corpus, not clinical outcomes in real patients, and the study uses no
-human-subject or patient data.
+The agent is informational, not diagnostic: we evaluate it against a
+curated corpus, not clinical outcomes, and use no human-subject or patient
+data.
 
 \section{Related Work}
 
