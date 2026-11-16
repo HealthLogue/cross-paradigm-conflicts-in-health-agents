@@ -678,15 +678,17 @@ their own sheet, in a different row order.
 
 \begin{table}[t]
   \caption{Human check, 50 test items, two annotators (H, P). Consensus =
-  the 46 items where H and P agree. The right-hand side is the reference for
-  P/R/F1. Brackets are 95\% bootstrap CIs.}
+  the 46 items where H and P agree. In each row the right-hand side is the
+  reference: Yes calls gives the number of yes labels by the row's left side
+  / by the reference, and P/R are against the reference. Brackets are 95\%
+  bootstrap CIs.}
   \label{tab:human}
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{3pt}
+  \setlength{\tabcolsep}{2.5pt}
   \begin{tabular}{lcccc}
     \toprule
-    Comparison & Yes & $\kappa$ & P / R & Agree \\
+    Comparison & Yes calls & $\kappa$ & P / R & Agree \\
     \midrule
     H vs.\ P & 5 / 5 & 0.56 {\scriptsize[$-$0.03, 0.91]} & .60 / .60 & 46/50 \\
     Judge vs.\ consensus & 13 / 3 & 0.30 {\scriptsize[0.00, 0.58]} & .23 / 1.0 & 36/46 \\
