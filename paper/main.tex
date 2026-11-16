@@ -409,8 +409,8 @@ not comparable to each other in the first place. A paradigm whose two
 rankers happen to agree gets the maximum score even when it is completely
 off topic. We checked this directly by treating the top RRF score as a
 classifier of needed vs.\ unneeded paradigms: it reached an AUROC of only 0.71 on
-test and 0.63 on dev, barely better than guessing (the full diagnostic is
-in Appendix Table~\ref{tab:gatediag}). Concretely, the gate let through
+test and 0.63 on dev, barely better than guessing (experiment log, 6~Nov.\ audit
+and Table~1y). Concretely, the gate let through
 58\% of paradigms the question did not need and dropped 17\% of the ones
 it did need, including dropping a needed paradigm on 23 of the 87
 discordant test items. For comparison, the maximum dense cosine similarity
@@ -598,8 +598,8 @@ makes the system fit for real users.
 
 Most ablations were run on the RRF gate (the original gate), before the
 comparison in Section~\ref{sec:audit}. We repeated the evidence-level
-ablation on no gate after the review fixes (full ablation table: Appendix
-Table~\ref{tab:ablation}). On neither system did removing the
+ablation on no gate after the review fixes (experiment log, Tables~3
+and~1ag). On neither system did removing the
 evidence-level field from the judge's input hurt detection. On the RRF gate,
 silent blending went from 63.2 to 58.6. On no gate, conflict F1 went from
 52.8 to 55.6 and silent blending from 56.3 to 51.7, while false disclosure
@@ -723,8 +723,7 @@ response to this check.
   against gold chunks while the annotators saw the retrieved ones, which
   explains much of the 5 of 30. On gold chunks
   the judge reaches F1 77.6, but 38 of its 83 positive calls break its own
-  prompt's rules; enforcing them gives F1 60.6 (Appendix
-  Table~\ref{tab:judgerules}, src/validate\_judge\_rules.py). Conflict F1
+  prompt's rules; enforcing them gives F1 60.6 (src/validate\_judge\_rules.py). Conflict F1
   and silent blending are therefore comparisons between systems under one
   judge, not rates of real disagreements disclosed.
 \item \textbf{Silent blending is measured at the policy level, not the
@@ -775,7 +774,9 @@ response to this check.
 \end{itemize}
 Every number in our tables can be recomputed offline, with no API calls,
 from the released transcripts and judge caches by running
-scripts/recompute\_tables.sh.
+scripts/recompute\_tables.sh; docs/experiments/log\_template.md records
+every run, including the full ablation, gate-diagnostic and
+context-recall tables.
 
 \section{Ethics and broader impact}
 
@@ -834,114 +835,6 @@ AI Labs; we thank them for that support.
 {\small
 \bibliography{references}
 }
-
-\appendix
-
-\section{Appendix}
-
-\subsection{Ablations, in full}
-\label{sec:appendix-ablations}
-
-Table~\ref{tab:ablation} restates Section~\ref{sec:results}'s ablation
-numbers together, alongside the metrics each ablation cannot mechanically
-change (safety and attribution are computed from the query and the
-retrieved chunks, not from the conflict policy, so removing the conflict
-check leaves them identical to the full system by construction, not by
-separate measurement). The top block was run on the RRF gate, before the
-comparison in Section~\ref{sec:audit}. The bottom block repeats the
-evidence-level ablation on no gate, after the review fixes, with one seed.
-No ablation was run on the dense gate.
-Cells marked -- were not measured for that variant.
-
-\begin{table*}[t]
-  \caption{Ablations of the paradigm-aware system, frozen test split. Top:
-  RRF gate. Bottom: no gate, post-hoc re-run after the review fixes. Over-refusal is 7.4\% for the RRF gate (7.0\% without the ASR lexicon) and 10.3\% for no gate. $^\dagger$ = identical to the full system by construction, not
-  independently re-measured.}
-  \label{tab:ablation}
-  \centering
-  \small
-  \begin{tabular}{lcccc}
-    \toprule
-    Variant & Silent blend. $\downarrow$ & False disc. $\downarrow$
-      & Escal.\ recall $\uparrow$ & Paradigm F1 $\uparrow$ \\
-    \midrule
-    \multicolumn{5}{l}{\emph{RRF gate}} \\
-    Full system (RRF gate)   & 63.2 & 7.5 & 50.7 & 83.1 \\
-    $-$ conflict check          & 100.0 & 0.0 & 50.7$^\dagger$ & 83.1$^\dagger$ \\
-    $-$ evidence-level field    & 58.6 & -- & 50.7$^\dagger$ & -- \\
-    $-$ per-paradigm index$^\ddagger$ & 62.1 & 10.5 & 50.7$^\dagger$ & 86.8 \\
-    $-$ ASR biasing lexicon     & -- & -- & 45.2 & -- \\
-    \midrule
-    \multicolumn{5}{l}{\emph{No gate, post-hoc}} \\
-    Full system (no gate)    & 56.3 & 8.3 & 61.6 & 88.6 \\
-    $-$ evidence-level field    & 51.7 & 9.6 & 61.6 & 88.8 \\
-    \bottomrule
-  \end{tabular}
-
-  \vspace{2pt}
-  {\footnotesize $^\ddagger$merged index, i.e.\ generic RAG.}
-\end{table*}
-
-\subsection{Routing-gate diagnostic, in full}
-\label{sec:appendix-audit}
-
-Table~\ref{tab:gatediag} gives the numbers behind Section~\ref{sec:audit}'s
-audit in one place: how well each candidate score separates paradigms the
-question actually needs from ones it does not.
-
-\begin{table*}[t]
-  \caption{Top-score-as-classifier diagnostic: does a paradigm's best chunk
-  score predict whether that paradigm is actually needed for the question?}
-  \label{tab:gatediag}
-  \centering
-  \small
-  \begin{tabular}{lccp{5.2cm}}
-    \toprule
-    Score & Split & AUROC & Notes \\
-    \midrule
-    RRF top score (RRF gate) & test & 0.71 & gate passed 58\% of unneeded, dropped 17\% of needed paradigms \\
-    RRF top score (RRF gate) & dev & 0.63 & threshold was chosen here \\
-    Dense max cosine (dense gate) & dev & 0.88 & threshold (relative margin 0.55) chosen here \\
-    \bottomrule
-  \end{tabular}
-\end{table*}
-
-\subsection{Conflict-judge rule-violation check, in full}
-\label{sec:appendix-judge}
-
-Table~\ref{tab:judgerules} gives the confusion matrix behind the
-Limitations claim that enforcing the conflict judge's own stated rule
-(Section~\ref{sec:limitations}) changes its gold-chunk F1 from 77.6 to
-60.6. Reproducible via Python's src.validate\_judge\_rules module (no
-API calls; reads already-committed data).
-
-\begin{table*}[t]
-  \caption{Effect of mechanically enforcing the judge's own rule on its 83
-  gold-chunk positive calls (TP+FP).}
-  \label{tab:judgerules}
-  \centering
-  \small
-  \begin{tabular}{lccccc}
-    \toprule
-    & TP & FP & FN & Precision & F1 \\
-    \midrule
-    As reported (judge's own calls) & 66 & 17 & 21 & 79.5 & 77.6 \\
-    Rule enforced (38/83 calls flipped) & 40 & 5 & 47 & 88.9 & 60.6 \\
-    \bottomrule
-  \end{tabular}
-\end{table*}
-
-\subsection{Context-recall reproduction}
-\label{sec:appendix-contextrecall}
-
-Table~\ref{tab:main}'s context-recall values for Generic RAG (89.5) and
-the RRF gate (79.0) were computed after the fact from the saved Phase~9
-transcripts. These transcripts are kept outside the repository. Running
-retrieval alone (no generator or judge calls) with the current code on the
-query text saved in those transcripts gives both values exactly. Running it
-on the current input-repair output gives 90.2 and 78.7 instead. The gap comes
-from the input repair fix, which changes 55 of 315 queries
-(Table~\ref{tab:posthoc}). It is not a change in retrieval or scoring.
 
 
 \end{document}
