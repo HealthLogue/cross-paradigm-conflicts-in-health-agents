@@ -756,20 +756,9 @@ response to this check.
   difference from generic RAG reaches statistical significance. Detecting
   a gap this size at conventional power would need roughly ten times our
   87 discordant items, on a new, independent held-out set.
-\item \textbf{The dense gate leans on a general-purpose embedding model
-  that was never tuned for Ayurvedic text.} The dense gate scores each
-  paradigm by dense cosine similarity using all-MiniLM-L6-v2, a general
-  English sentence embedding model with no exposure to Sanskrit-derived,
-  transliterated Ayurvedic terminology during training. If this model
-  embeds Ayurvedic chunks less reliably than allopathic or fitness chunks
-  -- which we consider plausible but have not directly measured -- the dense
-  gate could be systematically weaker for the Ayurveda paradigm
-  specifically, in a way our aggregate metrics would not surface. We did
-  not break out the AUROC diagnostic in Section~\ref{sec:audit} or the main
-  results by paradigm, and we think doing so, or swapping in an embedding
-  model with better coverage of transliterated Indic-language terms, is
-  important follow-up work before relying on the dense gate for
-  Ayurveda in particular.
+\item \textbf{The dense gate uses a general English embedding model}
+  (all-MiniLM-L6-v2), never tuned for transliterated Ayurvedic terms, so it
+  may be weaker for Ayurveda; we did not break results out by paradigm.
 \item \textbf{The development set is small.} Every choice that was tuned
   -- the judge prompt, the RRF gate's thresholds, and the dense gate's 0.55
   margin -- was picked on 16 development items, only 7 of them discordant.
