@@ -62,9 +62,9 @@ to 57.5\% and false disclosure from 10.5\% to 8.3\%, and raises
 paradigm-attribution F1 from 86.8 to 88.7, but no difference is
 significant (exact McNemar $p = 0.52$). The configuration was chosen after
 a gated variant tied generic RAG, and an AI workflow wrote the questions and
-labels. A blind one-annotator check of 50 judge inputs shows
-where it fails: the judge agrees with the annotator only slightly
-beyond chance ($\kappa = 0.18$), mostly by calling differences in evidence
+labels. In a blind check of 50 judge inputs by two annotators
+(inter-annotator $\kappa = 0.56$), the judge agrees with their consensus
+only weakly ($\kappa = 0.30$), mostly by calling differences in evidence
 strength disagreements, and gold evidence that retrieval finds reaches the
 judge in only 67 of 111 cases.
 \end{abstract}
@@ -673,39 +673,47 @@ concordant, 10 single-paradigm) from the post-hoc no-gate run
 question and the one chunk per paradigm the judge received. Following a
 written guide with worked examples, an annotator marked each item as a
 disagreement or not, and gave a type for each disagreement, without seeing
-the judge's or the gold labels. Two authors were to label independently;
-only the first author's sheet is complete, so Table~\ref{tab:human} is a
-single-annotator check and reports no inter-annotator agreement.
+the judge's or the gold labels. Two authors (H and P) each labelled
+their own sheet, in a different row order.
 
 \begin{table}[t]
-  \caption{Human check, 50 test items, one annotator (H). The right-hand
-  side is the reference for P/R/F1. Brackets are 95\% bootstrap CIs.}
+  \caption{Human check, 50 test items, two annotators (H, P). Consensus =
+  the 46 items where H and P agree. The right-hand side is the reference for
+  P/R/F1. Brackets are 95\% bootstrap CIs.}
   \label{tab:human}
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{4pt}
+  \setlength{\tabcolsep}{3pt}
   \begin{tabular}{lcccc}
     \toprule
     Comparison & Yes & $\kappa$ & P / R & Agree \\
     \midrule
+    H vs.\ P & 5 / 5 & 0.56 {\scriptsize[$-$0.03, 0.91]} & .60 / .60 & 46/50 \\
+    Judge vs.\ consensus & 13 / 3 & 0.30 {\scriptsize[0.00, 0.58]} & .23 / 1.0 & 36/46 \\
     Judge vs.\ H & 15 / 5 & 0.18 {\scriptsize[$-$0.08, 0.46]} & .20 / .60 & 36/50 \\
+    Judge vs.\ P & 15 / 5 & 0.41 {\scriptsize[0.14, 0.68]} & .33 / 1.0 & 40/50 \\
     H vs.\ gold & 5 / 30 & 0.14 {\scriptsize[0.03, 0.28]} & 1.0 / .17 & 25/50 \\
+    P vs.\ gold & 5 / 30 & 0.14 {\scriptsize[0.04, 0.27]} & 1.0 / .17 & 25/50 \\
     Judge vs.\ gold & 15 / 30 & 0.15 {\scriptsize[$-$0.07, 0.37]} & .73 / .37 & 27/50 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-The annotator found a disagreement in only 5 of the 30 gold-discordant
-items and in none of the other 20. The judge called 15, and it agrees with
-the annotator only slightly beyond chance ($\kappa = 0.18$); it catches 3
-of the annotator's 5. Two patterns explain 12 of the 14 mismatches. In 10
-of the judge's 12 extra calls, it labels an evidence-level gap where the
-sources agree on the action and differ only in evidence strength, which the
-guide does not count as a disagreement; 4 of the 12 are on gold-concordant
-items. Its 2 misses are both recommendation conflicts in which one source
-opposes the action only through a caution or an interaction warning.
+Each annotator found a disagreement in only 5 of the 30 gold-discordant
+items and in none of the other 20. They agree on 46 of the 50 items
+($\kappa = 0.56$, moderate, with a wide interval because yes is rare), and
+on the type of all 3 disagreements they share (2 evidence gaps, 1
+mechanism). The judge called 15. It catches all 3 consensus disagreements,
+but 10 of its other calls are on items both annotators marked as no
+($\kappa = 0.30$ against the consensus); 9 of the 10 are evidence-level
+gaps, where the sources agree on the action and differ only in evidence
+strength, which the guide does not count as a disagreement, and 4 are on
+gold-concordant items. Of the 4 items the annotators split on, 2 are
+recommendation conflicts where one source opposes the action only through
+a caution or an interaction warning; H marked both and the judge called
+neither.
 
-The low 5 of 30 is mostly about what reaches the judge. Gold labels were
+The low 5 of 30 is largely about what reaches the judge. Gold labels were
 written against gold chunks, while the annotator saw the retrieved ones.
 Table~\ref{tab:coverage} follows the gold chunks of all 87 discordant
 items, over the 175 paradigms these items need. For no gate, retrieval
@@ -744,7 +752,7 @@ Paradigm-aware retrieval brings every needed paradigm into view (87 of 87
 discordant items, against 73 for generic RAG), but the evidence for a
 disagreement often does not survive the step that picks what the judge
 reads, and when it does, the judge over-reads differences in evidence
-strength and under-reads cautions. The conflict metrics in
+strength. Cautions are hard even for the annotators. The conflict metrics in
 Tables~\ref{tab:main} and~\ref{tab:posthoc} therefore compare systems
 under one shared judge against AI-drafted gold labels; they are not rates
 of real disagreements disclosed. We changed nothing on the test split in
@@ -754,13 +762,14 @@ response to this check.
 \label{sec:limitations}
 
 \begin{itemize}
-\item \textbf{The conflict judge agrees weakly with a human.} Every
+\item \textbf{The conflict judge agrees weakly with humans.} Every
   conflict metric depends on one LLM judge. On 50 of its test inputs it
-  agrees with one blind annotator only slightly beyond chance
-  ($\kappa = 0.18$, Section~\ref{sec:humancheck}), and the annotator found
-  a disagreement in only 5 of 30 gold-discordant items. A second author's
-  independent labels are not yet in, so there is no inter-annotator
-  agreement, and the annotators are authors, not clinicians. On gold chunks
+  agrees with the consensus of two blind annotators only weakly
+  ($\kappa = 0.30$; the annotators agree at $\kappa = 0.56$,
+  Section~\ref{sec:humancheck}), and each annotator found a disagreement in
+  only 5 of 30 gold-discordant items. The sample is small, so the intervals
+  are wide, the annotators are authors, not clinicians, and P labelled
+  after H's audit of the judge had been written. On gold chunks
   the judge reaches F1 77.6, but 38 of its 83 positive calls break its own
   prompt's rules; enforcing them gives F1 60.6 (Appendix
   Table~\ref{tab:judgerules}, src/validate\_judge\_rules.py). Conflict F1
@@ -861,9 +870,8 @@ The human check changes what those numbers mean. Paradigm-aware retrieval
 does fix coverage: every paradigm a question needs reaches the judge. But
 silent blending also happens after retrieval. Showing the judge one chunk
 per paradigm drops much of the gold evidence that retrieval found, and the
-judge reads differences in evidence strength as disagreement while missing
-cautions. The useful next steps follow from that: a second blind annotator
-and clinician review; judge input that keeps more of the retrieved
+judge reads differences in evidence strength as disagreement. The useful
+next steps follow from that: clinician annotators on a larger sample; judge input that keeps more of the retrieved
 evidence without raising false alarms; judge rules for evidence gaps and
 cautions, chosen on a new development set; a larger held-out set of
 discordant questions; and an evaluation with real speech.

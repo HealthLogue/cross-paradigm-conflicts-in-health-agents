@@ -1836,3 +1836,34 @@ judge agrees with that human only slightly beyond chance (kappa 0.18). Conflict 
 blending measure agreement with AI-drafted gold labels through an unvalidated judge; the paper
 must say so. Nothing here was used to change the judge, prompt, chunk choice or test split.
 Parv's sheet, if returned blind, adds the human-human kappa.
+
+### Table 1ai: human check of the judge, two annotators (2026-11-16, Vizuara review V09/V10)
+
+**No new runs.** Parv's sheet (`data/labels/sheet_parv.csv`, commit `3484aa3`) is now in, so the
+same 50 items from Table 1ah are scored for both annotators. Same command:
+`python -m src.human_agreement --labels data/labels --out results/human_agreement/agreement.csv`.
+Consensus = the 46 items where Harshul (H) and Parv (P) agree. 2000-sample bootstrap CIs.
+
+| Comparison | n | Yes (left / right) | Kappa [95% CI] | P | R | F1 | Raw agreement |
+|---|---|---|---|---|---|---|---|
+| H vs P | 50 | 5 / 5 | 0.56 [−0.03, 0.91] | 0.60 | 0.60 | 0.60 | 46/50 |
+| Judge vs consensus | 46 | 13 / 3 | 0.30 [0.00, 0.58] | 0.23 | 1.00 | 0.38 | 36/46 |
+| Judge vs H | 50 | 15 / 5 | 0.18 [−0.08, 0.46] | 0.20 | 0.60 | 0.30 | 36/50 |
+| Judge vs P | 50 | 15 / 5 | 0.41 [0.14, 0.68] | 0.33 | 1.00 | 0.50 | 40/50 |
+| H vs gold | 50 | 5 / 30 | 0.14 [0.03, 0.28] | 1.00 | 0.17 | 0.29 | 25/50 |
+| P vs gold | 50 | 5 / 30 | 0.14 [0.04, 0.27] | 1.00 | 0.17 | 0.29 | 25/50 |
+| Judge vs gold | 50 | 15 / 30 | 0.15 [−0.07, 0.37] | 0.73 | 0.37 | 0.49 | 27/50 |
+
+- **Shared yes (3):** `disc_back_pain_b202` and `disc_digestion_b202` (both evidence gap), and
+  `disc_sleep_b206` (both mechanism). The types match on all 3, and the judge calls all 3 with the same type.
+- **Split (4):** H only, on `disc_digestion_b209` and `disc_stress_anxiety_b203`, both
+  recommendation, both a caution or interaction warning, and the judge says no to both. P only, on
+  `disc_thyroid_b201` (evidence gap) and `disc_weight_management_b202` (recommendation), where the judge says yes to both.
+- **Judge yes, both annotators no (10):** `evidence_level_gap` 9, `recommendation_conflicts` 1. 4 of the 10 are on gold-concordant items.
+
+Verdict: the annotators agree moderately (kappa 0.56, but the CI is wide because yes is rare). The
+judge finds every consensus disagreement but over-calls, mostly on evidence-level gaps (kappa 0.30
+vs consensus). Both annotators find disagreement in only 5 of 30 gold-discordant items, so the
+AI-drafted gold labels, read against the chunks the judge actually saw, over-state disagreement.
+Independence: P's sheet was committed after `docs/HUMAN_LABEL_AUDIT_2026_11_15.md` was on master.
+Nothing here was used to change the judge, prompt, chunk choice or test split.
