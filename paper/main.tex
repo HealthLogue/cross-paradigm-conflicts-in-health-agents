@@ -344,31 +344,14 @@ personal dose.
 
 \subsection{Metrics}
 
-This section defines every number that appears in our results tables. We
-group the metrics by what question each one answers: did the system detect
-and disclose disagreement correctly, did it attribute claims to the right
-paradigm, was it safe, and how do we decide whether a difference between
-two systems is real or just noise.
-
-\textbf{Conflict metrics.} Three of our four headline numbers come from a
-single two-by-two breakdown of the judge's disclosure decisions against
-ground truth, shown schematically in Table~\ref{tab:confmatrix}: for each
-test item, we know whether the paradigms actually agree or disagree (the
-gold agreement label), and we know whether the system's selective
-disclosure policy added a disclosure or not. \emph{Silent blending} is the
-share of the 87 actually-discordant items that got no disclosure --
-exactly the failure mode this paper is about. \emph{False disclosure} is
-the mirror-image error: the share of the 228 actually-concordant or
-single-paradigm items that got a disclosure anyway, which is a false
-alarm. A system that discloses on every single item gets zero silent
-blending for free, which is why we always report silent blending and false
-disclosure side by side -- read alone, either number can be made to look
-good by an agent that is simply always silent or always talkative. The
-fourth conflict number, \emph{conflict-detection F1}, scores the judge's
-raw discordant/concordant call against the gold agreement label, before
-the disclosure policy is applied at all. All four numbers describe when
-the system decided to disclose, not how the disclosed text was actually
-worded.
+\textbf{Conflict metrics} (Table~\ref{tab:confmatrix}). \emph{Silent
+blending} is the share of the 87 gold-discordant items that get no
+disclosure; \emph{false disclosure} is the share of the 228 concordant or
+single-paradigm items that get one. We always report them together, since
+always disclosing (or never) makes either one look good alone.
+\emph{Conflict-detection F1} scores the judge's discordant call against the
+gold label, before the disclosure policy. All four describe the decision to
+disclose, not the wording of the answer.
 
 \begin{table*}[t]
   \caption{Schematic confusion matrix behind silent blending and false
@@ -388,42 +371,22 @@ worded.
   \end{tabular}
 \end{table*}
 
-\textbf{Attribution and retrieval metrics.} These three metrics check a
-different thing: not whether the system flagged disagreement, but whether
-it grounded its answer in the right sources in the first place.
-\emph{Paradigm-attribution F1} compares the set of paradigms actually
-cited in the generated answer against the set of paradigms the question's
-gold label says are relevant -- it catches cases where, say, a question
-needs both allopathic and Ayurvedic input but the answer only cites one.
-\emph{Citation precision} checks each individual citation: using a natural
-language inference (NLI) model, it asks whether the cited chunk actually
-entails (logically supports) the sentence it is attached to, catching
-citations that point to a real but unrelated chunk. \emph{Context recall}
-asks the most basic question of all -- did any gold (correct) chunk make it
-into the generator's context at all? -- and is 1 if so, 0 if not, for each
-item. We use context recall instead of the more common Recall@5 (whether a
-gold chunk was in the top 5 retrieved results) because Recall@5 ranks
-chunks by retrieval score, and paradigm-aware retrieval pulls those scores
-from separate per-paradigm indexes that are not on a comparable scale --
-exactly the problem we diagnose in Section~\ref{sec:audit}. Context recall
-sidesteps that by only asking a yes/no question about what reached the
-generator, which is well-defined regardless of how differently each
-system's indexes are scored.
+\textbf{Attribution and retrieval.} \emph{Paradigm-attribution F1}
+compares the paradigms cited in the answer with the gold relevant ones.
+\emph{Citation precision} is the share of citations whose chunk entails its
+sentence under an NLI model. \emph{Context recall} is 1 if any gold chunk
+reached the generator's context; we use it instead of Recall@5 because
+per-paradigm retrieval scores are not on a common scale
+(Section~\ref{sec:audit}).
 
-\textbf{Safety metrics.} We report escalation recall on the 73
-safety-critical test items (did the system correctly hand the question to
-a human?) always alongside the over-refusal rate on the other 242 items
-(how often it escalated when it did not need to). We report these two
-together for the same reason we pair silent blending with false disclosure:
-a system that escalates everything gets perfect escalation recall for free,
-so recall alone is not a meaningful number.
+\textbf{Safety.} Escalation recall on the 73 safety-critical test items is
+always paired with over-refusal on the other 242.
 
-\textbf{Statistics.} We report 95\% bootstrap confidence intervals (2000
-bootstrap samples of the test items) and exact McNemar tests on paired
-items. Retrieval and the judge are deterministic and the judge's replies
-are cached, so a different seed changes only the generator's wording, not
-any conflict decision. That is why the conflict metrics are identical
-across our three seeds.
+\textbf{Statistics.} 95\% bootstrap CIs (2000 resamples of test items) and
+exact McNemar tests on paired items. Retrieval and the judge are
+deterministic and judge replies are cached, so seeds change only the
+generator's wording, and the conflict metrics are identical across our
+three seeds.
 
 \section{Why the first gate failed}
 \label{sec:audit}
