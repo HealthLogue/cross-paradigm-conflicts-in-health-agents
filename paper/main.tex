@@ -117,7 +117,7 @@ differences in evidence strength for disagreement
 \begin{itemize}
 \item \textbf{A provenance schema for cross-paradigm health knowledge.} Each
   chunk carries its paradigm, source, source class, a within-paradigm
-  evidence level and a claim type; we release a 710-chunk corpus. The schema
+  evidence level and a claim type; we will release a 710-chunk corpus. The schema
   ties a claim to the \emph{knowledge system} its document belongs to, and
   treats attribution to the wrong system as its own error class.
 \item \textbf{An evaluation set designed to surface disagreement.} 331
@@ -743,8 +743,8 @@ response to this check.
   body of evidence. The corpus is also English-only, with Ayurvedic terms
   transliterated rather than given in their original script.
 \end{itemize}
-Every number in our tables can be recomputed offline, with no API calls,
-from the released transcripts and judge caches by running
+We will release the code, transcripts and judge caches; every number in
+our tables can then be recomputed offline, with no API calls, by running
 scripts/recompute\_tables.sh; docs/experiments/log\_template.md records
 every run, including the full ablation, gate-diagnostic and
 context-recall tables.
