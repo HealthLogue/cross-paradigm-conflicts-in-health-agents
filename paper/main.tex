@@ -544,20 +544,14 @@ blending that remains under this policy.
 
 \subsection{Post-hoc re-run after code review}
 
-Before treating any of the numbers above as final, we had an independent
-code review done on the implementation, and it surfaced six issues worth
-fixing because each one changes reported numbers. The safety rules had
-gaps in their coverage. The evaluation script was counting bounded dosage
-answers -- which are a legitimate, safe response -- as if they were missed
-escalations. The input-repair step was accidentally rewriting some already
-correct words, turning ``ayurvedic'' into ``ayurved.'' One judge prompt was
-occasionally showing the judge one chunk's text under a different chunk's
-ID. RRF had an implicit, undocumented tie-break rule. And the ``silent
-arbitration'' policy (keep only the strongest-evidence paradigm) had never
-actually been implemented, despite being listed as an option; it now is. We fixed all six issues and re-ran no gate, the dense gate and
-generic RAG once on the same, unchanged test set (Table~\ref{tab:posthoc}).
-Table~\ref{tab:main} remains the primary result; this re-run is a
-robustness check.
+An independent code review found six issues that change reported numbers:
+gaps in the safety rules; bounded dosage answers counted as missed
+escalations; input repair rewriting correct words (``ayurvedic'' to
+``ayurved''); one judge prompt showing a chunk's text under another chunk's
+ID; an implicit RRF tie-break; and an unimplemented silent-arbitration
+policy. We fixed all six and re-ran no gate, the dense gate and generic RAG
+once on the unchanged test set (Table~\ref{tab:posthoc});
+Table~\ref{tab:main} stays the primary result.
 
 \begin{table*}[t]
   \caption{Post-hoc re-run with all review fixes, frozen test split, one
@@ -577,13 +571,11 @@ robustness check.
   \end{tabular}
 \end{table*}
 
-The direction holds on every conflict metric. No gate is again ahead of
-generic RAG: conflict F1 52.8 vs.\ 46.0 and silent blending 56.3 vs.\ 63.2.
-Paired tests: discordant caught 15 vs.\ 9 ($p = 0.31$); non-discordant
-false alarms 7 vs.\ 8 ($p = 1.0$). The false-disclosure gap nearly closes
-(8.3 vs.\ 8.8), so we do not claim fewer false alarms as an advantage. No
-gate and the dense gate differ on only 2 of the 87 discordant questions
-($p = 0.5$), so the gate still adds nothing measurable.
+The direction holds: no gate leads generic RAG on conflict F1 (52.8 vs.\
+46.0) and silent blending (56.3 vs.\ 63.2); discordant caught 15 vs.\ 9
+($p = 0.31$), false alarms 7 vs.\ 8 ($p = 1.0$), so we claim no
+false-disclosure advantage. No gate and the dense gate differ on 2 of the 87
+discordant items.
 
 \subsection{Safety}
 
