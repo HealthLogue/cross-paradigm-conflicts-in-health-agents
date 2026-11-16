@@ -49,25 +49,23 @@ Allopathic, Ayurvedic and Fitness Knowledge}
 \begin{abstract}
 Health questions often span allopathic medicine, Ayurveda and fitness
 advice. An agent that retrieves from all three can merge their disagreeing
-positions into one confident answer without telling the user; we call this
+positions into one confident answer without saying so; we call this
 \emph{silent blending}. We test whether tracking each passage's paradigm
-helps an agent disclose such disagreement. We
-built a 710-chunk corpus with per-chunk provenance and a frozen 315-question
-test set, 87 of whose questions have disagreeing paradigms; an LLM judge
-detects disagreement and a selective policy discloses it. Against
-generic RAG with the same six-chunk budget, paradigm-aware
-retrieval (two chunks per paradigm index) raises
-conflict-detection F1 from 45.8 to 51.7, lowers silent blending from 62.1\%
-to 57.5\% and false disclosure from 10.5\% to 8.3\%, and raises
-paradigm-attribution F1 from 86.8 to 88.7, but no difference is
+helps disclose it. We build a 710-chunk
+provenance-tagged corpus and a frozen 315-question test set (87 with
+disagreeing paradigms); an LLM judge detects disagreement and a selective
+policy discloses it. Against generic RAG with the same six-chunk budget,
+paradigm-aware retrieval raises conflict F1 from 45.8 to 51.7, lowers
+silent blending from 62.1\% to 57.5\% and false disclosure from 10.5\% to
+8.3\%, and raises paradigm F1 from 86.8 to 88.7, but no difference is
 significant (exact McNemar $p = 0.52$). The configuration was chosen after
 a gated variant tied generic RAG, and an AI workflow wrote the questions and
 labels. In a blind check of 50 judge inputs by two annotators
-(inter-annotator $\kappa = 0.56$), the judge agrees with their consensus
-only weakly ($\kappa = 0.30$), mostly by calling differences in evidence
-strength disagreements. Gold evidence is also lost before the judge:
-retrieval finds it for 111 of 175 needed paradigm slots, and the chunks
-shown to the judge carry it for only 67.
+($\kappa = 0.56$ between them), the judge agrees with their consensus only
+weakly ($\kappa = 0.30$), mostly by calling differences in evidence
+strength disagreements. Gold evidence is lost earlier too:
+retrieval finds it for 111 of 175 needed paradigm slots, and showing the
+judge one chunk per paradigm leaves 67.
 \end{abstract}
 
 \section{Introduction}
