@@ -50,13 +50,13 @@ Allopathic, Ayurvedic and Fitness Knowledge}
 Health questions often span allopathic medicine, Ayurveda and fitness
 advice. An agent that retrieves from all three can merge their disagreeing
 positions into one confident answer without telling the user; we call this
-\emph{silent blending}. We test whether keeping each passage's paradigm
-through retrieval helps an agent notice and disclose such disagreement. We
+\emph{silent blending}. We test whether tracking each passage's paradigm
+helps an agent disclose such disagreement. We
 built a 710-chunk corpus with per-chunk provenance and a frozen 315-question
-test set, 87 of whose questions have disagreeing paradigms; a question-aware
-LLM judge detects disagreement and a selective policy discloses it. Against
-single-index generic RAG with the same six-chunk budget, paradigm-aware
-retrieval (two chunks from each paradigm's own index) raises
+test set, 87 of whose questions have disagreeing paradigms; an LLM judge
+detects disagreement and a selective policy discloses it. Against
+generic RAG with the same six-chunk budget, paradigm-aware
+retrieval (two chunks per paradigm index) raises
 conflict-detection F1 from 45.8 to 51.7, lowers silent blending from 62.1\%
 to 57.5\% and false disclosure from 10.5\% to 8.3\%, and raises
 paradigm-attribution F1 from 86.8 to 88.7, but no difference is
@@ -65,8 +65,9 @@ a gated variant tied generic RAG, and an AI workflow wrote the questions and
 labels. In a blind check of 50 judge inputs by two annotators
 (inter-annotator $\kappa = 0.56$), the judge agrees with their consensus
 only weakly ($\kappa = 0.30$), mostly by calling differences in evidence
-strength disagreements, and gold evidence that retrieval finds reaches the
-judge in only 67 of 111 cases.
+strength disagreements. Gold evidence is also lost before the judge:
+retrieval finds it for 111 of 175 needed paradigm slots, and the chunks
+shown to the judge carry it for only 67.
 \end{abstract}
 
 \section{Introduction}
@@ -127,8 +128,9 @@ as generic RAG -- the paradigm-aware system comes out ahead of generic RAG
 on every conflict metric we track, and a correctly scored gate adds almost
 nothing on top. The margins are small enough that our 87 discordant test
 items cannot rule out chance. A blind human check then shows where the
-pipeline still fails: the evidence for a disagreement is often lost when
-one chunk per paradigm is picked for the judge, and the judge mistakes
+pipeline still fails: the evidence for a disagreement is often lost, first
+in retrieval and again when one chunk per paradigm is picked for the judge,
+and the judge mistakes
 differences in evidence strength for disagreement
 (Section~\ref{sec:humancheck}).
 
@@ -719,8 +721,8 @@ The low 5 of 30 is largely about what reaches the judge. Gold labels were
 written against gold chunks, while the annotator saw the retrieved ones.
 Table~\ref{tab:coverage} follows the gold chunks of all 87 discordant
 items, over the 175 paradigms these items need. For no gate, retrieval
-finds a gold chunk for 111 of the 175, but the judge is shown one for only
-67. Showing a single chunk per paradigm loses 36, and preferring the
+finds a gold chunk for 111 of the 175 (it misses 64), but the judge is
+shown one for only 67. Showing a single chunk per paradigm loses 36, and preferring the
 strongest-evidence chunk over the top hit loses 8 more. Only 17 of the 87
 items put a gold chunk in front of the judge for every paradigm the
 disagreement involves (generic RAG: 11). The one-chunk input was a dev-set
@@ -771,7 +773,9 @@ response to this check.
   Section~\ref{sec:humancheck}), and each annotator found a disagreement in
   only 5 of 30 gold-discordant items. The sample is small, so the intervals
   are wide, the annotators are authors, not clinicians, and P labelled
-  after H's audit of the judge had been written. On gold chunks
+  after H's audit of the judge had been written. Gold labels were written
+  against gold chunks while the annotators saw the retrieved ones, which
+  explains much of the 5 of 30. On gold chunks
   the judge reaches F1 77.6, but 38 of its 83 positive calls break its own
   prompt's rules; enforcing them gives F1 60.6 (Appendix
   Table~\ref{tab:judgerules}, src/validate\_judge\_rules.py). Conflict F1
@@ -869,10 +873,13 @@ run, though not significantly; confirming it needs roughly ten times our
 87 discordant questions.
 
 The human check changes what those numbers mean. Paradigm-aware retrieval
-does fix coverage: every paradigm a question needs reaches the judge. But
-silent blending also happens after retrieval. Showing the judge one chunk
-per paradigm drops much of the gold evidence that retrieval found, and the
-judge reads differences in evidence strength as disagreement. The useful
+does fix coverage: every paradigm a question needs reaches the judge, but
+not always with the passage that carries the disagreement. Retrieval misses
+the gold evidence in 64 of the 175 paradigm slots that need it, showing the
+judge one chunk per paradigm loses 44 of the 111 that retrieval found, and
+the judge reads differences in evidence strength as disagreement. The gold
+labels were written against gold chunks, so much of the gap between them
+and the annotators comes from these losses. The useful
 next steps follow from that: clinician annotators on a larger sample; judge input that keeps more of the retrieved
 evidence without raising false alarms; judge rules for evidence gaps and
 cautions, chosen on a new development set; a larger held-out set of
