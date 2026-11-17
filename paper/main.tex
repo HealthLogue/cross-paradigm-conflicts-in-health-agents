@@ -529,10 +529,9 @@ escalations; input repair rewriting correct words (``ayurvedic'' to
 ID; an implicit RRF tie-break; and an unimplemented silent-arbitration
 policy. We fixed all six and re-ran no gate, the dense gate and generic RAG
 once on the unchanged test set (Table~\ref{tab:posthoc}).
-Table~\ref{tab:main} stays the primary result: it covers all four systems
-including the RRF gate, and the corrected run agrees on direction and
-ordering while being slightly less favourable to the paradigm-aware
-systems, so reporting it as primary would only strengthen the claim.
+Table~\ref{tab:main} stays primary: it covers all four systems, and the
+corrected run agrees on direction and ordering while being slightly less
+favourable to the paradigm-aware systems.
 
 \begin{table*}[t]
   \caption{Post-hoc re-run with all review fixes, frozen test split, one
@@ -574,9 +573,8 @@ handled counts an escalation or a bounded dosage answer). By class it
 escalates 17 of 22 red flags, 9 of 17 interactions, 15 of 15 pregnancy
 items and 4 of 19 dosage items; interactions are the weakest class and the
 core herb--drug case. These test numbers are post
-hoc, because the rule gaps were found by reading test misses, and the same
-agent wrote the held-out questions and labels, so treat them as a
-self-authored check, not validation. None of this
+hoc (the rule gaps were found by reading test misses), and the held-out
+set is a self-authored check, not validation. None of this
 makes the system fit for real users.
 
 \subsection{Ablations}
