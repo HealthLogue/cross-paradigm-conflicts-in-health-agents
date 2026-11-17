@@ -749,6 +749,11 @@ response to this check.
   discordant items rest on only a single trial or commentary rather than a
   body of evidence. The corpus is also English-only, with Ayurvedic terms
   transliterated rather than given in their original script.
+\item \textbf{Citation precision is a strict NLI floor.} About two-thirds
+  of attached citations are not judged entailed (36--38 in every row). The
+  extractive generator phrases claims declaratively, so NLI undercounts
+  support; the figure is a floor, not an error rate, and is identical
+  across systems.
 \end{itemize}
 We will release the code, transcripts and judge caches; every number in
 our tables can then be recomputed offline, with no API calls, by running
