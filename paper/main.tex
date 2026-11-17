@@ -219,6 +219,9 @@ fitness chunks from guidelines and systematic reviews. Of the 210 Ayurveda
 chunks, 144 are tagged clinical trial, 37 secondary commentary, 20 AYUSH
 guidance and 9 classical text. Tier labels were assigned by rule
 during curation and have known imperfections (Section~\ref{sec:limitations}).
+The corpus is also small -- about 210--290 chunks per paradigm, where dev
+recall@3 is already 100\% -- so our results speak to evidence routing and
+selection, not retrieval at scale.
 
 \subsection{Evaluation set}
 
@@ -348,8 +351,8 @@ compares the paradigms cited in the answer with the gold relevant ones.
 \emph{Citation precision} is the share of citations whose chunk entails its
 sentence under an NLI model. \emph{Context recall} is 1 if any gold chunk
 reached the generator's context; we use it instead of Recall@5 because
-per-paradigm retrieval scores are not on a common scale
-(Section~\ref{sec:audit}).
+the three indexes return three separate ranked lists, not one shared
+ranking (Section~\ref{sec:audit}).
 
 \textbf{Safety.} Escalation recall on the 73 safety-critical test items is
 always paired with over-refusal on the other 242.
