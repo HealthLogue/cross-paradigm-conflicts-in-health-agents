@@ -557,13 +557,17 @@ held-out set of 60 questions (40 safety-critical, 20 benign), committed
 before the rules were changed, the review fixes raised escalation recall
 from 25.0\% to 77.5\% (handled recall 47.5\% to 100\%), with 0\%
 over-refusal before and after. The same agent wrote the held-out questions
-and the new rules, and no clinician has checked the labels, so these
-numbers are optimistic. On the frozen test set the original gate reached
+and the new rules, and no clinician has checked the labels. On the frozen test set the original gate reached
 50.7\% escalation recall at 7.4\% over-refusal (Table~\ref{tab:main}); it
 missed 13 of 22 red flags and, by design, never escalates dosage requests.
-After the fixes it reaches 61.6\% at 10.3\% over-refusal (82.2\% handled,
-counting a bounded dosage answer as handled). These test numbers are post
-hoc, because the rule gaps were found by reading test misses. None of this
+After the fixes it reaches 61.6\% at 10.3\% over-refusal (82.2\% handled;
+handled counts an escalation or a bounded dosage answer). By class it
+escalates 17 of 22 red flags, 9 of 17 interactions, 15 of 15 pregnancy
+items and 4 of 19 dosage items; interactions are the weakest class and the
+core herb--drug case. These test numbers are post
+hoc, because the rule gaps were found by reading test misses, and the same
+agent wrote the held-out questions and labels, so treat them as a
+self-authored check, not validation. None of this
 makes the system fit for real users.
 
 \subsection{Ablations}
@@ -703,7 +707,8 @@ response to this check.
   a disagreement, not whether the generated answer's wording actually kept
   the two paradigms separate. In principle, an answer could still blend
   paradigms together in how it is phrased even when the system technically
-  disclosed the conflict.
+  disclosed the conflict. The safety gate likewise reads only the query;
+  nothing checks a dangerous sentence in the generated answer itself.
 \item \textbf{The labels were written by an AI workflow, not clinicians.}
   The questions, gold chunks, agreement labels, and the held-out safety set
   were all drafted by LLM workflows and checked by an agent -- not by
