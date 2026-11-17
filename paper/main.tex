@@ -60,8 +60,8 @@ silent blending from 62.1\% to 57.5\% and false disclosure from 10.5\% to
 8.3\%, and raises paradigm F1 from 86.8 to 88.7, but no difference is
 significant (exact McNemar $p = 0.52$). The configuration was chosen after
 a gated variant tied generic RAG, and an AI workflow wrote the questions and
-labels. In a blind check of 50 judge inputs by two annotators
-($\kappa = 0.56$ between them), the judge agrees with their consensus only
+labels. In a blind check of 50 judge inputs by two annotators (Cohen's
+$\kappa = 0.56$ between them), the judge agrees with their consensus only
 weakly ($\kappa = 0.30$), mostly by calling differences in evidence
 strength disagreements. Gold evidence is lost earlier too:
 retrieval finds it for 111 of 175 needed paradigm slots, and showing the
@@ -186,7 +186,8 @@ against treating refusal as automatically safe, we report escalation recall
 and over-refusal together, never one without the other.
 
 \textbf{Voice agents and medical ASR.} Whisper \citep{radford2023whisper} is
-the standard open ASR component, and VoiceBench \citep{chen2026voicebench}
+the standard open automatic speech
+recognition (ASR) component, and VoiceBench \citep{chen2026voicebench}
 benchmarks voice assistants across clean, noisy, and accented speech.
 Entity-level recognition is the weak point for our domain:
 \citet{kumar2025stethoscope} document clinical ASR bias across Indian
@@ -384,7 +385,8 @@ actually relevant to the question, and scores from different indexes are
 not comparable to each other in the first place. A paradigm whose two
 rankers happen to agree gets the maximum score even when it is completely
 off topic. We checked this directly by treating the top RRF score as a
-classifier of needed vs.\ unneeded paradigms: it reached an AUROC of only 0.71 on
+classifier of needed vs.\ unneeded paradigms: it reached an area under
+the ROC curve (AUROC) of only 0.71 on
 test and 0.63 on dev, barely better than guessing (experiment log,
 Table~1y). Concretely, the gate let through
 58\% of paradigms the question did not need and dropped 17\% of the ones
@@ -474,7 +476,7 @@ Not from retrieving more of the right chunks: generic RAG finds a gold chunk mor
 (context recall of 89.5 vs.\ 83.5 and 84.1 overall, and 94.3 vs.\ 89.7 on
 the discordant items specifically). The paradigm-aware advantage instead
 comes from coverage -- both no gate and the dense gate bring every paradigm
-a question needs in front of the judge on all 87 of the 87 discordant
+a question needs in front of the judge on all 87 discordant
 items, compared with only 73 for generic RAG. This
 matters because a conflict can never be disclosed if one side of it was
 never retrieved in the first place; bringing both sides into view, even
@@ -632,11 +634,12 @@ the other's labels.
 
 Each annotator found a disagreement in only 5 of the 30 gold-discordant
 items and in none of the other 20. They agree on 46 of the 50 items
-($\kappa = 0.56$, moderate, with a wide interval because yes is rare), and
+($\kappa = 0.56$; with only five yes calls the interval is wide), and
 on the type of all 3 disagreements they share (2 evidence gaps, 1
 mechanism). The judge called 15. It catches all 3 consensus disagreements,
 but 10 of its other calls are on items both annotators marked as no
-($\kappa = 0.30$ against the consensus); 9 of the 10 are evidence-level
+($\kappa = 0.30$ against the consensus, and three shared positives also
+make this kappa fragile); 9 of the 10 are evidence-level
 gaps, where the sources agree on the action and differ only in evidence
 strength, which the guide does not count as a disagreement, and 4 are on
 gold-concordant items. Of the 4 items the annotators split on, 2 are
