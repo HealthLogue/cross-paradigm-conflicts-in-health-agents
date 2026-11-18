@@ -387,8 +387,8 @@ rankers happen to agree gets the maximum score even when it is completely
 off topic. We checked this directly by treating the top RRF score as a
 classifier of needed vs.\ unneeded paradigms: it reached an area under
 the ROC curve (AUROC) of only 0.71 on
-test and 0.63 on dev, barely better than guessing (experiment log,
-Table~1y). Concretely, the gate let through
+test and 0.63 on dev, barely better than guessing (experiment log
+released with the code). Concretely, the gate let through
 58\% of paradigms the question did not need and dropped 17\% of the ones
 it did need, including dropping a needed paradigm on 23 of the 87
 discordant test items. For comparison, the maximum dense cosine similarity
@@ -581,8 +581,8 @@ makes the system fit for real users.
 
 Most ablations were run on the RRF gate (the original gate), before the
 no-gate comparison in Table~\ref{tab:main}. We repeated the evidence-level
-ablation on no gate after the review fixes (experiment log, Tables~3
-and~1ag). On neither system did removing the
+ablation on no gate after the review fixes (experiment log
+released with the code). On neither system did removing the
 evidence-level field from the judge's input hurt detection. On the RRF gate,
 silent blending went from 63.2 to 58.6. On no gate, conflict F1 went from
 52.8 to 55.6 and silent blending from 56.3 to 51.7, while false disclosure
