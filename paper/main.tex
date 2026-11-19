@@ -1,6 +1,6 @@
 % Camera-ready build: W3PHIAI is single blind, so authors are shown.
 % Add `submission' to the options for an anonymous build; that hides the
-% author block and the Acknowledgments section (guarded below).
+% author block.
 \documentclass[letterpaper]{article}
 \usepackage{aaai2027}
 % AAAI asks workshop papers to drop the AAAI copyright slug.
@@ -38,7 +38,7 @@ Allopathic, Ayurvedic and Fitness Knowledge}
 \affiliations{
     \textsuperscript{\rm 1}Independent Researcher \quad
     \textsuperscript{\rm 2}Vizuara AI Labs\\
-    harshuljain1393@gmail.com, khatriparv@gmail.com, tanyasah20@gmail.com, abraar@vizuara.com, sreedath@vizuara.com
+    harshuljain1393@gmail.com, khatriparv@gmail.com, tanyasah20@gmail.com, abraar@vizz.vizuara.ai, sreedath@vizuara.com
 }
 
 \setcounter{secnumdepth}{2}
@@ -812,17 +812,6 @@ next steps follow from that: clinician annotators on a larger sample; judge inpu
 evidence without raising false alarms; judge rules for evidence gaps and
 cautions, chosen on a new development set; a larger held-out set of
 discordant questions; and an evaluation with real speech.
-
-% \showauthors@on is emptied by the `submission' option, so this section
-% is hidden in an anonymous build and shown in the camera-ready build.
-\makeatletter
-\if T\showauthors@on
-\section*{Acknowledgments}
-
-This project began from a starter kit and mentorship provided by Vizuara
-AI Labs; we thank them for that support.
-\fi
-\makeatother
 
 {\small
 \bibliography{references}
